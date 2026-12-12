@@ -66,15 +66,17 @@ export type CropSeedDb = {
     }): Promise<{ id: string }>;
   };
   cropGrade: {
-    deleteMany(args: { where: { cropId: string } }): Promise<unknown>;
-    createMany(args: {
-      data: Array<Omit<CropGradeSeedRow, 'cropSlug'> & { cropId: string }>;
-    }): Promise<{ count: number }>;
+    upsert(args: {
+      where: { cropId_slug: { cropId: string; slug: string } };
+      create: Omit<CropGradeSeedRow, 'cropSlug'> & { cropId: string };
+      update: Omit<CropGradeSeedRow, 'cropSlug' | 'slug'>;
+    }): Promise<unknown>;
   };
 };
 
 /**
- * Idempotent: upserts crops by slug, then replaces their grades. Called from
+ * Idempotent: upserts crops by slug and grades by (crop, slug). Grades are never
+ * deleted, because listings reference them. Called from
  * Hassan's `apps/api/prisma/seed.ts` after the crops/crop_grades tables exist.
  */
 export async function seedCrops(
@@ -95,17 +97,15 @@ export async function seedCrops(
       },
     });
 
-    await db.cropGrade.deleteMany({ where: { cropId: saved.id } });
-
-    const rows = plan.grades
-      .filter((grade) => grade.cropSlug === crop.slug)
-      .map(({ cropSlug: _cropSlug, ...grade }) => ({
-        ...grade,
-        cropId: saved.id,
-      }));
-
-    const created = await db.cropGrade.createMany({ data: rows });
-    grades += created.count;
+    const rows = plan.grades.filter((grade) => grade.cropSlug === crop.slug);
+    for (const { cropSlug: _cropSlug, slug, ...fields } of rows) {
+      await db.cropGrade.upsert({
+        where: { cropId_slug: { cropId: saved.id, slug } },
+        create: { ...fields, slug, cropId: saved.id },
+        update: fields,
+      });
+      grades += 1;
+    }
   }
 
   return { crops: plan.crops.length, grades };

@@ -11,10 +11,12 @@ import {
 } from "react-native";
 import { Language, translations } from "./src/i18n";
 import { s } from "./src/styles";
-import { growers, money, produce, weight } from "./src/demo";
+import { money, weight } from "./src/demo";
+import { useCatalogue } from "./src/catalogue";
 
 type Tab = "browse" | "cart" | "tracking" | "account";
 export default function App() {
+  const { growers, produce, live } = useCatalogue();
   const [language, setLanguage] = useState<Language>("en");
   const [tab, setTab] = useState<Tab>("browse");
   const [farmer, setFarmer] = useState<number | null>(null);
@@ -161,6 +163,12 @@ export default function App() {
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="dark-content" />
       <View style={s.app}>
+        <Text
+          accessibilityRole="text"
+          style={{ textAlign: "center", fontSize: 12, paddingVertical: 4, color: live ? "#2f6b2f" : "#8a5a00", backgroundColor: live ? "#e3f1e0" : "#fbefd5" }}
+        >
+          {live ? "Live listings from KisanBol farmers" : "Demo data (API not reachable)"}
+        </Text>
         <View style={[s.header, row]}>
           <Text accessibilityRole="header" style={s.brand}>
             ❋ {t.brand}

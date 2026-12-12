@@ -16,6 +16,10 @@ export async function buildServer(
   opts: { deps?: ServerDeps; modules?: Module[]; logger?: boolean } = {},
 ): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false });
+  // Public catalogue reads (/v1 GET) may be called from the buyer web app and ops panel on other origins.
+  app.addHook("onSend", async (req, reply) => {
+    if (req.method === "GET" && req.url.startsWith("/v1/")) reply.header("access-control-allow-origin", "*");
+  });
   await app.register(core);
   if (opts.deps) await app.register(agentRoutes(opts.deps), { prefix: "/internal/agent" });
 

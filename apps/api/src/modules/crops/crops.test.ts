@@ -95,8 +95,8 @@ test('buildCropSeedPlan rejects a broken seed', () => {
   );
 });
 
-test('seedCrops upserts crops and replaces their grades', async () => {
-  const calls = { upserts: 0, deletes: 0, creates: 0 };
+test('seedCrops upserts crops and grades without deleting grades', async () => {
+  const calls = { upserts: 0, gradeUpserts: 0 };
   let nextId = 0;
 
   const db: CropSeedDb = {
@@ -108,20 +108,15 @@ test('seedCrops upserts crops and replaces their grades', async () => {
       },
     },
     cropGrade: {
-      async deleteMany() {
-        calls.deletes += 1;
-        return { count: 0 };
-      },
-      async createMany(args) {
-        calls.creates += args.data.length;
-        return { count: args.data.length };
+      async upsert() {
+        calls.gradeUpserts += 1;
+        return {};
       },
     },
   };
 
   const result = await seedCrops(db);
   assert.equal(result.crops, CROP_SEED.length);
-  assert.equal(result.grades, calls.creates);
+  assert.equal(result.grades, calls.gradeUpserts);
   assert.equal(calls.upserts, CROP_SEED.length);
-  assert.equal(calls.deletes, CROP_SEED.length);
 });

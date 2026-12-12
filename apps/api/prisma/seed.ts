@@ -48,6 +48,17 @@ if (process.argv.includes("--demo")) {
     }
     if (i === 0) await db.farmer.update({ where: { id: farmer.id }, data: { status: "verified" } });
   }
+  // Sample Multan mandi rates (Rs/kg) so the agent can suggest prices; real rates come from Anjum's AMIS import.
+  const rates: Record<string, number> = { tomato: 95, onion: 70, potato: 55, okra: 140, brinjal: 85, spinach: 60 };
+  const today = new Date(`${day(0)}T00:00:00.000Z`);
+  for (const crop of crops) {
+    const modal = (rates[crop.slug] ?? 80) * 100;
+    await db.mandiPrice.upsert({
+      where: { cropId_mandi_date: { cropId: crop.id, mandi: "Multan", date: today } },
+      create: { cropId: crop.id, mandi: "Multan", district: "Multan", date: today, minPaisaPerKg: modal - 1000, maxPaisaPerKg: modal + 1500, modalPaisaPerKg: modal, source: "demo" },
+      update: {},
+    });
+  }
   console.log(`demo farmers: ${await db.farmer.count()}, listings: ${await db.listing.count()}`);
 }
 await db.$disconnect();
