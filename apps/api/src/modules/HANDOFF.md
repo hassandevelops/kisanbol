@@ -140,7 +140,190 @@ Auth: the module routes assume the server's JWT/role guard runs before them for
 `/v1/*`; `/internal/agent/mandi-price` needs the service token like the other
 `/internal/agent/*` routes.
 
-## 4. Project config
+## 4. M2: delivery, collection points and field checks
+
+These are written and tested but need the tables below plus core actions
+injected. The module code is in `delivery/`, `collection-points/` and `field/`.
+
+### 4.1 Prisma models
+
+```prisma
+model CollectionPoint {
+  id           String   @id @default(uuid())
+  slug         String   @unique
+  name         String
+  district     String
+  tehsil       String
+  address      String
+  locationHint String   @map("location_hint")
+  openingHours String   @map("opening_hours")
+  createdAt    DateTime @default(now()) @map("created_at")
+  @@index([district, tehsil])
+  @@map("collection_points")
+}
+
+enum DeliveryStatus {
+  scheduled
+  picked_up
+  delivered
+  cancelled
+  failed
+}
+
+model Delivery {
+  id               String         @id @default(uuid())
+  orderId          String         @unique @map("order_id")
+  order            Order          @relation(fields: [orderId], references: [id])
+  route            String         // 'A' | 'B' | 'C'
+  provider         String         // 'manual' | 'bykea'
+  feePaisa         Int            @map("fee_paisa")
+  qtyG             Int            @map("qty_g")
+  pickupAt         DateTime       @map("pickup_at")
+  externalRef      String         @map("external_ref")
+  trackingUrl      String?        @map("tracking_url")
+  status           DeliveryStatus @default(scheduled)
+  providerFallback Boolean        @default(false) @map("provider_fallback")
+  // Courier contacts: needed to hand the parcel over, never returned in lists.
+  pickupName       String         @map("pickup_name")
+  pickupPhone      String         @map("pickup_phone")
+  pickupAddress    String         @map("pickup_address")
+  dropoffName      String         @map("dropoff_name")
+  dropoffPhone     String         @map("dropoff_phone")
+  dropoffAddress   String         @map("dropoff_address")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  @@index([status, pickupAt])
+  @@map("deliveries")
+}
+
+model FieldCheck {
+  id             String   @id @default(uuid())
+  orderId        String   @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id])
+  pointId        String   @map("point_id")
+  agentId        String   @map("agent_id")
+  expectedQtyG   Int      @map("expected_qty_g")
+  confirmedQtyG  Int      @map("confirmed_qty_g")
+  variancePct    Float    @map("variance_pct")
+  varianceReason String?  @map("variance_reason")
+  photoKeys      String[] @map("photo_keys")
+  notes          String?
+  status         String   @default("confirmed")
+  checkedInAt    DateTime @map("checked_in_at")
+  @@index([pointId, checkedInAt])
+  @@map("field_checks")
+}
+```
+
+`DeliveryRepository`/`FieldRepository` (`delivery/service.ts`,
+`field/service.ts`) are the exact interfaces; both are small Prisma adapters.
+Store `photoKeys`, not URLs — `field` signs a short-lived URL per request.
+
+### 4.2 Core actions the modules call
+
+The modules take these as plain objects (`lib/core-services.ts`), so core keeps
+every transition. Implement them in core and pass them at registration:
+
+```ts
+type CoreOrderActions = {
+  schedulePickup(input: {
+    orderId: string; deliveryId: string; pickupAt: string;
+    provider: string; route: string;
+  }): Promise<void>;               // -> status pickup_scheduled
+
+  markPickedUp(input: {
+    orderId: string; checkId: string; confirmedQtyG: number;
+  }): Promise<void>;               // -> status picked_up, sets confirmed weight
+};
+
+type CoreFarmerActions = {
+  verify(input: {
+    farmerId: string; verifiedBy: string;
+    method: 'cnic_check' | 'field_visit'; notes?: string;
+  }): Promise<void>;
+};
+
+type PhotoSigner = { sign(key: string): Promise<string> };
+```
+
+Rules the modules rely on:
+
+- throw an error with `statusCode` 400/401/403/404/409/422 for a rejected
+  transition; the module maps it to a neutral `core_rejected` (5xx becomes 502)
+  and never forwards core's message (it can contain PII).
+- `markPickedUp` and `schedulePickup` must be idempotent per `checkId` /
+  `deliveryId`: a retried request must not double-count.
+
+### 4.3 Server wiring
+
+```ts
+import { deliveryPlugin } from './modules/delivery/index.ts';
+import { createDeliveryService } from './modules/delivery/service.ts';
+import { createProviderRegistry } from './modules/delivery/provider.ts';
+import { collectionPointsPlugin } from './modules/collection-points/index.ts';
+import { fieldPlugin } from './modules/field/index.ts';
+import { createFieldService } from './modules/field/service.ts';
+import { createBykeaTransport } from './integrations/bykea.ts'; // core-side
+
+const providers = createProviderRegistry({
+  // null is valid: Bykea then answers 503 and ops books manually.
+  bykeaTransport: env.BYKEA_API_KEY ? createBykeaTransport(env) : null,
+});
+
+await app.register(deliveryPlugin, {
+  service: createDeliveryService({
+    repo: deliveryRepository(prisma),
+    providers,
+    orders: coreOrderActions,
+    bykeaEnabled: env.BYKEA_API_KEY !== undefined,
+  }),
+});
+
+await app.register(collectionPointsPlugin, {
+  getPoints: async () => prisma.collectionPoint.findMany(),
+});
+
+await app.register(fieldPlugin, {
+  service: createFieldService({
+    repo: fieldRepository(prisma),
+    orders: coreOrderActions,
+    farmers: coreFarmerActions,
+    photos: env.R2_BUCKET ? r2Signer(env) : undefined,
+  }),
+});
+```
+
+`collectionPointsPlugin` works from the seed without a database; replace
+`getPoints` when the table exists. Seed the two placeholder points from
+`collection-points/data.ts`.
+
+### 4.4 Roles
+
+Module routes re-check the role as defence in depth, so the JWT must carry
+`role` (and `id`/`sub`):
+
+| Role | Can |
+| --- | --- |
+| `buyer` | quote delivery, read own order's delivery |
+| `field` | list assignments, submit checks, request photo URLs, verify farmers |
+| `ops` | everything a buyer/field can, plus schedule and cancel deliveries |
+| `admin` | as ops |
+
+A field agent currently sees every assignment for the collection point they
+pass; scope it to the agent (`assignments.agent_id`) once routes are assigned.
+
+### 4.5 Still missing for M2 to be honest
+
+1. **Delivery distances.** Same gap as issue #6: quotes accept `distanceKm`,
+   but core has no coordinates to compute it. Until then the app sends an
+   estimate or the quote falls back to the route average and says so.
+2. **Object storage** (R2/S3) for check photos; the module signs URLs but
+   does not upload.
+3. **Bykea credentials and the transport adapter** (`createJob`/`cancelJob`);
+   the module side is done and tested with a fake transport.
+4. **Pilot delivery rates** (`delivery/fee.ts`) need ops validation.
+
+## 5. Project config
 
 - Add `"type": "module"` to `apps/api/package.json` (Node currently warns).
 - tsconfig needs `allowImportingTsExtensions: true` (or `rewriteRelativeImportExtensions`)
@@ -149,7 +332,7 @@ Auth: the module routes assume the server's JWT/role guard runs before them for
 - Suggested script: `"test:modules": "node --test src/modules"`.
 - Dependency `zod` is used by `schema.ts`; `fastify` only as types in `index.ts`.
 
-## 5. Open questions
+## 6. Open questions
 
 1. Pilot district and final crop list (seed is a placeholder shaped for a
    one-file swap).
@@ -157,11 +340,13 @@ Auth: the module routes assume the server's JWT/role guard runs before them for
 3. Price suggestion uplift: currently 15% over the mandi modal price, rounded to
    Rs 5/kg, never below modal. Needs validating with real buyer orders.
 4. Bykea API credentials (M3 delivery provider).
+5. Who runs the collection points (seed names are placeholders), and whether
+   check-in weights are final or provisional until the buyer receives the crate.
 
-## 6. Not done yet (by milestone)
+## 7. Not done yet (by milestone)
 
-- M2: delivery booking (manual + Bykea), collection points, ops/field endpoints
-  that call core services (`orders.schedulePickup`, `orders.markPickedUp`,
-  `farmers.verify`).
+- M2 module side: done — delivery quote/booking with manual fallback,
+  collection points, field check-in with weight and photo rules, farmer
+  verification. Blocked on 4.1–4.5 above.
 - M3: ratings, ops queues (payouts, disputes, handoffs).
 - M4: metrics queries, pilot crop data, broader module tests.

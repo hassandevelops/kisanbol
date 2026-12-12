@@ -5,6 +5,11 @@
  * A farmer's phone number is their account, so ops screens get a masked value.
  */
 
+/** E.164: '+92' followed by 9-12 digits. A farmer's phone is their account. */
+export function isE164Phone(phone: string): boolean {
+  return /^\+[1-9]\d{8,14}$/.test(phone.trim());
+}
+
 /** '+923001234567' -> '+92*******567'. Keeps the country code and last 3 digits. */
 export function maskPhone(phone: string): string {
   const trimmed = phone.trim();

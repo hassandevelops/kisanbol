@@ -224,6 +224,17 @@ export const CROP_SEED: readonly CropSeed[] = [
 ];
 
 /** Structural checks the seed must always pass; used by tests and the seeder. */
+export function findCropGrade(
+  seed: readonly CropSeed[],
+  cropSlug: string,
+  gradeSlug: string,
+): { crop: CropSeed; grade: CropGradeSeed } | undefined {
+  const crop = seed.find((candidate) => candidate.slug === cropSlug);
+  if (crop === undefined) return undefined;
+  const grade = crop.grades.find((candidate) => candidate.slug === gradeSlug);
+  return grade === undefined ? undefined : { crop, grade };
+}
+
 export function validateCropSeed(seed: readonly CropSeed[]): string[] {
   const problems: string[] = [];
   const cropSlugs = new Set<string>();
