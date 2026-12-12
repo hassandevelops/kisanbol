@@ -6,8 +6,8 @@
  * could ask Rs Y"). Keep it explainable: modal price + a fixed uplift, rounded
  * to a sane rupee step, never below the modal price.
  */
-import { ModuleError } from '../lib/errors.ts';
-import { roundToStep } from '../lib/units.ts';
+import { ModuleError } from '../lib/errors';
+import { roundToStep } from '../lib/units';
 
 export type SuggestedPriceInput = {
   minPaisaPerKg: number;

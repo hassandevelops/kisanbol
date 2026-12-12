@@ -8,9 +8,9 @@
  * them. They are stored with the delivery, never returned by list endpoints,
  * and never logged.
  */
-import { ModuleError, fromCoreError } from '../lib/errors.ts';
-import { isE164Phone } from '../lib/privacy.ts';
-import type { CoreOrderActions } from '../lib/core-services.ts';
+import { ModuleError, fromCoreError } from '../lib/errors';
+import { isE164Phone } from '../lib/privacy';
+import type { CoreOrderActions } from '../lib/core-services';
 import {
   quoteDeliveryFee,
   type DeliveryProviderId,
@@ -19,12 +19,12 @@ import {
   type DeliveryTimeSlot,
   type FeeQuote,
   type QuoteOptions,
-} from './fee.ts';
+} from './fee';
 import type {
   DeliveryBooking,
   DeliveryContact,
   DeliveryProviders,
-} from './provider.ts';
+} from './provider';
 
 export type DeliveryStatus =
   | 'scheduled'

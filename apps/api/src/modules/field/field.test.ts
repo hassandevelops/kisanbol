@@ -1,23 +1,23 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   isSafePhotoKey,
   validatePhotoKeys,
   weighVerdict,
-} from './rules.ts';
+} from './rules';
 import {
   createFieldService,
   type FieldAssignment,
   type FieldCheckRecord,
   type FieldRepository,
-} from './service.ts';
-import { ModuleError } from '../lib/errors.ts';
-import { requireActor } from '../lib/actor.ts';
+} from './service';
+import { ModuleError } from '../lib/errors';
+import { requireActor } from '../lib/actor';
 import type {
   CoreFarmerActions,
   CoreOrderActions,
   PhotoSigner,
-} from '../lib/core-services.ts';
+} from '../lib/core-services';
 
 const NOW = new Date('2026-12-12T06:00:00.000Z');
 const now = () => NOW;
@@ -28,7 +28,7 @@ function assignment(overrides: Partial<FieldAssignment> = {}): FieldAssignment {
     farmerId: 'farmer-1',
     pointId: 'shujabad',
     expectedQtyG: 100_000,
-    cropSlug: 'tomato',
+    cropId: 'tomato',
     farmerName: 'Allah Ditta',
     farmerPhoneMasked: '+92*******567',
     ...overrides,
@@ -130,7 +130,6 @@ test('check-in confirms the pickup in core, then saves a check', async () => {
   const check = await service.checkIn(
     {
       orderId: 'order-1',
-      agentId: 'agent-1',
       confirmedQtyG: 101_000,
       photoKeys: ['checks/chk_1/a.jpg'],
       notes: 'Dry, clean crates',
@@ -163,7 +162,6 @@ test('a variance outside the allowance needs a reason', async () => {
       service.checkIn(
         {
           orderId: 'order-1',
-          agentId: 'agent-1',
           confirmedQtyG: 80_000,
           photoKeys: ['checks/chk_1/a.jpg'],
         },
@@ -177,7 +175,6 @@ test('a variance outside the allowance needs a reason', async () => {
   const withReason = await service.checkIn(
     {
       orderId: 'order-1',
-      agentId: 'agent-1',
       confirmedQtyG: 80_000,
       photoKeys: ['checks/chk_1/a.jpg'],
       varianceReason: 'Two crates were damaged on the way',
@@ -205,7 +202,6 @@ test('a core rejection leaves no check behind', async () => {
       service.checkIn(
         {
           orderId: 'order-1',
-          agentId: 'agent-1',
           confirmedQtyG: 100_000,
           photoKeys: ['checks/chk_1/a.jpg'],
         },
@@ -230,7 +226,6 @@ test('checking in with no assignment is a typed 404', async () => {
       service.checkIn(
         {
           orderId: 'order-9',
-          agentId: 'agent-1',
           confirmedQtyG: 100_000,
           photoKeys: ['checks/chk_1/a.jpg'],
         },
@@ -256,7 +251,6 @@ test('a check with no photo is refused before core is called', async () => {
       service.checkIn(
         {
           orderId: 'order-1',
-          agentId: 'agent-1',
           confirmedQtyG: 100_000,
           photoKeys: [],
         },

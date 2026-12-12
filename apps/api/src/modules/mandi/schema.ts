@@ -9,14 +9,14 @@ const isoDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 
 export const mandiPriceQuerySchema = z.object({
-  /** Crop id or slug; the voice agent only knows ids. */
+  /** Crop id (= slug), e.g. "tomato". */
   cropId: z.string().min(1).max(64),
   district: z.string().min(1).max(80),
   date: isoDate.optional(),
 });
 
 export const mandiPriceResponseSchema = z.object({
-  cropSlug: z.string().min(1),
+  cropId: z.string().min(1),
   mandi: z.string().min(1),
   district: z.string().min(1),
   date: isoDate,

@@ -1,11 +1,11 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
-import { requireActor } from '../lib/actor.ts';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
+import { requireActor } from '../lib/actor';
 import {
   deliveryQuoteRequestSchema,
   deliveryScheduleRequestSchema,
-} from './schema.ts';
-import { toDeliveryDto, type DeliveryService } from './service.ts';
+} from './schema';
+import { toDeliveryDto, type DeliveryService } from './service';
 
 export type DeliveryPluginOptions = {
   /**
@@ -16,8 +16,8 @@ export type DeliveryPluginOptions = {
   service?: DeliveryService;
 };
 
-const OPS_ROLES = ['ops', 'admin'] as const;
-const CUSTOMER_ROLES = ['buyer', 'ops', 'admin'] as const;
+const OPS_ROLES = ['ops'] as const; // matches packages/shared ROLES
+const CUSTOMER_ROLES = ['buyer', 'ops'] as const;
 
 function unavailable(reply: FastifyReply, message: string) {
   return reply
@@ -36,7 +36,7 @@ function send(reply: FastifyReply, error: unknown, message: string) {
 
 export const deliveryPlugin: FastifyPluginAsync<DeliveryPluginOptions> = async (
   app,
-  options,
+  options = {},
 ) => {
   app.post('/v1/deliveries/quote', async (request, reply) => {
     try {

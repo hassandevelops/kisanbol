@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
-import { mandiPriceQuerySchema } from './schema.ts';
-import type { MandiService } from './service.ts';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
+import { mandiPriceQuerySchema } from './schema';
+import type { MandiService } from './service';
 
 export type MandiPluginOptions = {
   /**
@@ -18,7 +18,7 @@ export type MandiPluginOptions = {
  */
 export const mandiPlugin: FastifyPluginAsync<MandiPluginOptions> = async (
   app,
-  options,
+  options = {},
 ) => {
   app.get('/internal/agent/mandi-price', async (request, reply) => {
     const query = mandiPriceQuerySchema.safeParse(request.query);

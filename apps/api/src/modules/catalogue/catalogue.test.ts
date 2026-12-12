@@ -1,14 +1,16 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   buildListingQuery,
+  dateAtUtc,
   normaliseListingFilters,
+  toIsoDate,
   toListingCard,
   type FarmerShopRow,
   type ListingRow,
-} from './query.ts';
-import { createCatalogueService, type CatalogueRepository } from './service.ts';
-import { ModuleError } from '../lib/errors.ts';
+} from './query';
+import { createCatalogueService, type CatalogueRepository } from './service';
+import { ModuleError } from '../lib/errors';
 
 function filters(raw: Record<string, unknown> = {}) {
   return normaliseListingFilters(raw);
@@ -17,21 +19,20 @@ function filters(raw: Record<string, unknown> = {}) {
 function row(overrides: Partial<ListingRow> = {}): ListingRow {
   return {
     id: 'listing-1',
-    farmerId: 'farmer-1',
-    farmerName: 'Allah Ditta',
-    village: 'Basti Malook',
-    district: 'Multan',
-    farmerVerified: true,
-    cropSlug: 'tomato',
-    cropNameEn: 'Tomato',
-    cropNameUr: 'ٹماٹر',
-    gradeSlug: 'big-red',
-    gradeNameEn: 'Big and red',
+    cropId: 'tomato',
+    grade: 'A',
     qtyAvailableG: 500_000,
-    pricePerKgPaisa: 9000,
-    readyFrom: '2026-12-13',
-    availableUntil: '2026-12-20',
-    photoUrl: null,
+    pricePerKgPaisa: 9_000,
+    readyFrom: '2026-12-13T00:00:00.000Z',
+    availableUntil: '2026-12-20T00:00:00.000Z',
+    farmer: {
+      id: 'farmer-1',
+      name: 'Allah Ditta',
+      village: 'Basti Malook',
+      district: 'Multan',
+      status: 'verified',
+    },
+    crop: { nameEn: 'Tomato', nameUr: 'ٹماٹر' },
     ...overrides,
   };
 }
@@ -58,7 +59,7 @@ test('filters default to page 1, 20 per page, newest first', () => {
   assert.equal(parsed.page, 1);
   assert.equal(parsed.pageSize, 20);
   assert.equal(parsed.sort, 'newest');
-  assert.equal(parsed.cropSlug, undefined);
+  assert.equal(parsed.cropId, undefined);
 });
 
 test('page size is clamped and pages are validated', () => {
@@ -93,7 +94,9 @@ test('default query hides expired produce and only shows live stock', () => {
   const query = buildListingQuery(filters(), '2026-12-12');
   assert.equal(query.where.status, 'live');
   assert.deepEqual(query.where.qtyAvailableG, { gt: 0 });
-  assert.deepEqual(query.where.availableUntil, { gte: '2026-12-12' });
+  assert.deepEqual(query.where.availableUntil, {
+    gte: dateAtUtc('2026-12-12'),
+  });
   assert.deepEqual(query.orderBy, [{ createdAt: 'desc' }, { id: 'asc' }]);
   assert.equal(query.skip, 0);
   assert.equal(query.take, 20);
@@ -111,7 +114,7 @@ test('price, crop, district and tehsil filters map to the where clause', () => {
     '2026-12-12',
   );
 
-  assert.deepEqual(query.where.crop, { slug: 'tomato' });
+  assert.equal(query.where.cropId, 'tomato');
   assert.deepEqual(query.where.pricePerKgPaisa, {
     gte: 5000,
     lte: 12000,
@@ -127,22 +130,28 @@ test('readyBy and availableOn use the listing availability window', () => {
     filters({ readyBy: '2026-12-15' }),
     '2026-12-12',
   );
-  assert.deepEqual(ready.where.readyFrom, { lte: '2026-12-15' });
-  assert.deepEqual(ready.where.availableUntil, { gte: '2026-12-12' });
+  assert.deepEqual(ready.where.readyFrom, { lte: dateAtUtc('2026-12-15') });
+  assert.deepEqual(ready.where.availableUntil, {
+    gte: dateAtUtc('2026-12-12'),
+  });
 
   const available = buildListingQuery(
     filters({ availableOn: '2026-12-18' }),
     '2026-12-12',
   );
-  assert.deepEqual(available.where.readyFrom, { lte: '2026-12-18' });
-  assert.deepEqual(available.where.availableUntil, { gte: '2026-12-18' });
+  assert.deepEqual(available.where.readyFrom, { lte: dateAtUtc('2026-12-18') });
+  assert.deepEqual(available.where.availableUntil, {
+    gte: dateAtUtc('2026-12-18'),
+  });
 
   const both = buildListingQuery(
     filters({ readyBy: '2026-12-15', availableOn: '2026-12-18' }),
     '2026-12-12',
   );
-  assert.deepEqual(both.where.readyFrom, { lte: '2026-12-15' });
-  assert.deepEqual(both.where.availableUntil, { gte: '2026-12-18' });
+  assert.deepEqual(both.where.readyFrom, { lte: dateAtUtc('2026-12-15') });
+  assert.deepEqual(both.where.availableUntil, {
+    gte: dateAtUtc('2026-12-18'),
+  });
 });
 
 test('sorting and pagination map to orderBy, skip and take', () => {
@@ -154,19 +163,24 @@ test('sorting and pagination map to orderBy, skip and take', () => {
   assert.equal(cheap.skip, 20);
   assert.equal(cheap.take, 10);
 
-  const soon = buildListingQuery(
-    filters({ sort: 'ready_soon' }),
-    '2026-12-12',
-  );
+  const soon = buildListingQuery(filters({ sort: 'ready_soon' }), '2026-12-12');
   assert.deepEqual(soon.orderBy[0], { readyFrom: 'asc' });
 });
 
-test('listing cards contain paisa/grams only, never a phone number', () => {
+test('listing cards contain paisa/grams only, never a phone or photo', () => {
   const card = toListingCard(row());
-  assert.equal(card.pricePerKgPaisa, 9000);
+  assert.equal(card.pricePerKgPaisa, 9_000);
   assert.equal(card.qtyAvailableG, 500_000);
+  assert.equal(card.verified, true);
+  assert.equal(card.readyFrom, '2026-12-13');
   assert.equal('phone' in card, false);
   assert.equal('pricePerKgPkr' in card, false);
+  assert.equal('photoUrl' in card, false);
+});
+
+test('dates normalise from both Prisma Dates and ISO strings', () => {
+  assert.equal(toIsoDate(dateAtUtc('2026-12-13')), '2026-12-13');
+  assert.equal(toIsoDate('2026-12-13T00:00:00.000Z'), '2026-12-13');
 });
 
 test('browse returns pagination metadata and maps rows', async () => {
@@ -216,22 +230,26 @@ test('farmer shop masks the phone and keeps the public fields', async () => {
     tehsil: 'Shujabad',
     district: 'Multan',
     phone: '+923001234567',
-    verified: true,
-    rating: { stars: 4.5, count: 8 },
-    ordersCompleted: 12,
-    crops: [{ slug: 'tomato', nameEn: 'Tomato', nameUr: 'ٹماٹر' }],
+    status: 'verified',
+    rating: null,
+    ordersCompleted: 0,
+    crops: [{ id: 'tomato', nameEn: 'Tomato', nameUr: 'ٹماٹر' }],
     listings: [row()],
   };
 
   const service = createCatalogueService(
-    repository({ async findFarmerShop() { return shopRow; } }),
+    repository({
+      async findFarmerShop() {
+        return shopRow;
+      },
+    }),
   );
 
   const shop = await service.farmerShop('farmer-1');
   assert.equal(shop.farmer.phoneMasked, '+92*******567');
   assert.equal(JSON.stringify(shop).includes('+923001234567'), false);
   assert.equal(shop.farmer.verified, true);
-  assert.equal(shop.listings[0]?.pricePerKgPaisa, 9000);
+  assert.equal(shop.listings[0]?.pricePerKgPaisa, 9_000);
 });
 
 test('unknown farmer is a typed 404', async () => {

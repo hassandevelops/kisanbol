@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   GRAMS_PER_MAUND,
@@ -9,11 +9,11 @@ import {
   pricePerMaundRupeesToPaisaPerKg,
   roundToStep,
   rupeesToPaisa,
-} from './units.ts';
-import { maskPhone, isE164Phone } from './privacy.ts';
-import { resolveCropByText } from './crop-matching.ts';
-import { CROP_SEED, findCropGrade } from './crop-seed.ts';
-import { ModuleError, fromCoreError } from './errors.ts';
+} from './units';
+import { maskPhone, isE164Phone } from './privacy';
+import { resolveCropByText } from './crop-matching';
+import { CROP_SEED, findCropGrade } from './crop-seed';
+import { ModuleError, fromCoreError } from './errors';
 
 test('rupees and paisa convert without float drift', () => {
   assert.equal(rupeesToPaisa(43.55), 4355);
@@ -54,7 +54,7 @@ test('maskPhone hides the middle digits', () => {
 });
 
 test('crop matching is conservative', () => {
-  assert.equal(resolveCropByText(CROP_SEED, 'aloo')?.slug, 'potato');
+  assert.equal(resolveCropByText(CROP_SEED, 'aloo')?.id, 'potato');
   assert.equal(resolveCropByText(CROP_SEED, 'kheera'), undefined);
 });
 
@@ -67,9 +67,9 @@ test('phone numbers must be E.164', () => {
 });
 
 test('findCropGrade resolves a seed grade or nothing', () => {
-  assert.equal(findCropGrade(CROP_SEED, 'tomato', 'big-red')?.grade.slug, 'big-red');
-  assert.equal(findCropGrade(CROP_SEED, 'tomato', 'nope'), undefined);
-  assert.equal(findCropGrade(CROP_SEED, 'nope', 'big-red'), undefined);
+  assert.equal(findCropGrade(CROP_SEED, 'tomato', 'A')?.grade.code, 'A');
+  assert.equal(findCropGrade(CROP_SEED, 'tomato', 'Z'), undefined);
+  assert.equal(findCropGrade(CROP_SEED, 'nope', 'A'), undefined);
 });
 
 test('core errors are mapped to neutral module errors', () => {

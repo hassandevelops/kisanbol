@@ -11,16 +11,16 @@
  * AMIS HTML tables (see `html.ts`). Every rejected row carries a reason so the
  * ops team can fix the source mapping instead of silently losing prices.
  */
-import { pricePer100KgRupeesToPaisaPerKg } from '../lib/units.ts';
-import { CROP_SEED } from '../lib/crop-seed.ts';
+import { pricePer100KgRupeesToPaisaPerKg } from '../lib/units';
+import { CROP_SEED } from '../lib/crop-seed';
 import {
   resolveCropByText,
   type MatchableCrop,
-} from '../lib/crop-matching.ts';
-import { ModuleError } from '../lib/errors.ts';
+} from '../lib/crop-matching';
+import { ModuleError } from '../lib/errors';
 
 export type MandiPriceRecord = {
-  cropSlug: string;
+  cropId: string;
   mandi: string;
   district: string;
   date: string;
@@ -401,10 +401,10 @@ export function parseAmisRows(
     }
 
     accepted += 1;
-    const key = `${crop.slug}|${market.toLowerCase()}|${date}`;
+    const key = `${crop.id}|${market.toLowerCase()}|${date}`;
     // Last row for a key wins: AMIS repeats a commodity per market section.
     records.set(key, {
-      cropSlug: crop.slug,
+      cropId: crop.id,
       mandi: market,
       district,
       date,

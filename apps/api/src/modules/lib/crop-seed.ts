@@ -4,280 +4,158 @@
  * PLACEHOLDER SCOPE: the pilot district and final crop list are still open in
  * the PRD (`docs/PRD.md` -> Open questions). This is a small, common-vegetable
  * set shaped exactly like the final seed so swapping it is a one-file change.
- * Field agents and the voice agent only use `descriptionEn`/`descriptionUr`:
- * plain words a farmer uses, never "Grade A".
+ *
+ * Shape follows the core `Crop` model (`apps/api/prisma/schema.prisma`):
+ * `id` is the stable slug, and `grades` is JSON of the form
+ * `[{ code, descriptions: { en, ur } }]`. A farmer says a grade code, not a
+ * database id, so codes are short ("A", "B", "C") and the descriptions are
+ * plain words the voice agent can read back ("big, red and firm").
  *
  * Types live in `lib/` because the mandi importer needs the aliases too, and
  * modules must not import each other.
  */
 
 export type CropGradeSeed = {
-  slug: string;
-  nameEn: string;
-  nameUr: string;
-  descriptionEn: string;
-  descriptionUr: string;
-  sortOrder: number;
+  /** Spoken grade code; unique within a crop. */
+  code: string;
+  descriptions: {
+    en: string;
+    ur: string;
+    /** Punjabi/Saraiki wording, added once the voice team reviews it. */
+    pa?: string;
+  };
 };
 
 export type CropSeed = {
-  slug: string;
+  /** Stable crop id; equals the slug used in URLs and mandi rows. */
+  id: string;
   nameEn: string;
   nameUr: string;
+  /** Words farmers actually say, for the voice agent's matcher. */
   aliases: readonly string[];
   grades: readonly CropGradeSeed[];
 };
 
 export const CROP_SEED: readonly CropSeed[] = [
   {
-    slug: 'tomato',
+    id: 'tomato',
     nameEn: 'Tomato',
     nameUr: 'ٹماٹر',
     aliases: ['tamatar', 'tamater', 'tomatoes', 'ٹماٹر'],
     grades: [
-      {
-        slug: 'big-red',
-        nameEn: 'Big and red',
-        nameUr: 'بڑے اور سرخ',
-        descriptionEn: 'big, red and firm',
-        descriptionUr: 'بڑے، سرخ اور سخت',
-        sortOrder: 1,
-      },
-      {
-        slug: 'mixed-medium',
-        nameEn: 'Mixed medium',
-        nameUr: 'درمیانے ملے جلے',
-        descriptionEn: 'medium size, mixed colour',
-        descriptionUr: 'درمیانے سائز، ملے جلے رنگ',
-        sortOrder: 2,
-      },
-      {
-        slug: 'small-soft',
-        nameEn: 'Small and soft',
-        nameUr: 'چھوٹے اور نرم',
-        descriptionEn: 'small, soft, good for sauce',
-        descriptionUr: 'چھوٹے، نرم، چٹنی کے لیے بہتر',
-        sortOrder: 3,
-      },
+      { code: 'A', descriptions: { en: 'big, red and firm', ur: 'بڑے، سرخ اور سخت' } },
+      { code: 'B', descriptions: { en: 'medium size, mixed colour', ur: 'درمیانے سائز، ملے جلے رنگ' } },
+      { code: 'C', descriptions: { en: 'small, soft, good for sauce', ur: 'چھوٹے، نرم، چٹنی کے لیے بہتر' } },
     ],
   },
   {
-    slug: 'onion',
+    id: 'onion',
     nameEn: 'Onion',
     nameUr: 'پیاز',
     aliases: ['piyaz', 'pyaz', 'onions', 'پیاز'],
     grades: [
-      {
-        slug: 'big-firm',
-        nameEn: 'Big and firm',
-        nameUr: 'بڑے اور سخت',
-        descriptionEn: 'big, firm and dry',
-        descriptionUr: 'بڑے، سخت اور خشک',
-        sortOrder: 1,
-      },
-      {
-        slug: 'medium',
-        nameEn: 'Medium',
-        nameUr: 'درمیانے',
-        descriptionEn: 'medium size, dry skin',
-        descriptionUr: 'درمیانے سائز، خشک چھلکا',
-        sortOrder: 2,
-      },
-      {
-        slug: 'small',
-        nameEn: 'Small',
-        nameUr: 'چھوٹے',
-        descriptionEn: 'small, good for home use',
-        descriptionUr: 'چھوٹے، گھریلو استعمال کے لیے',
-        sortOrder: 3,
-      },
+      { code: 'A', descriptions: { en: 'big, firm and dry', ur: 'بڑے، سخت اور خشک' } },
+      { code: 'B', descriptions: { en: 'medium size, dry skin', ur: 'درمیانے سائز، خشک چھلکا' } },
+      { code: 'C', descriptions: { en: 'small, good for home use', ur: 'چھوٹے، گھریلو استعمال کے لیے' } },
     ],
   },
   {
-    slug: 'potato',
+    id: 'potato',
     nameEn: 'Potato',
     nameUr: 'آلو',
     aliases: ['aloo', 'alu', 'potatoes', 'آلو'],
     grades: [
-      {
-        slug: 'big-smooth',
-        nameEn: 'Big and smooth',
-        nameUr: 'بڑے اور چکنے',
-        descriptionEn: 'big and smooth skin',
-        descriptionUr: 'بڑے اور چکنے چھلکے',
-        sortOrder: 1,
-      },
-      {
-        slug: 'medium',
-        nameEn: 'Medium',
-        nameUr: 'درمیانے',
-        descriptionEn: 'medium size',
-        descriptionUr: 'درمیانے سائز',
-        sortOrder: 2,
-      },
-      {
-        slug: 'small',
-        nameEn: 'Small',
-        nameUr: 'چھوٹے',
-        descriptionEn: 'small size',
-        descriptionUr: 'چھوٹے سائز',
-        sortOrder: 3,
-      },
+      { code: 'A', descriptions: { en: 'big and smooth skin', ur: 'بڑے اور چکنے چھلکے' } },
+      { code: 'B', descriptions: { en: 'medium size', ur: 'درمیانے سائز' } },
+      { code: 'C', descriptions: { en: 'small size', ur: 'چھوٹے سائز' } },
     ],
   },
   {
-    slug: 'okra',
+    id: 'okra',
     nameEn: 'Okra',
     nameUr: 'بھنڈی',
     aliases: ['bhindi', 'lady finger', 'ladyfinger', 'okra', 'بھنڈی'],
     grades: [
-      {
-        slug: 'small-tender',
-        nameEn: 'Small and tender',
-        nameUr: 'چھوٹی اور نرم',
-        descriptionEn: 'small and tender',
-        descriptionUr: 'چھوٹی اور نرم',
-        sortOrder: 1,
-      },
-      {
-        slug: 'medium',
-        nameEn: 'Medium',
-        nameUr: 'درمیانی',
-        descriptionEn: 'medium size',
-        descriptionUr: 'درمیانی سائز',
-        sortOrder: 2,
-      },
-      {
-        slug: 'large',
-        nameEn: 'Large',
-        nameUr: 'بڑی',
-        descriptionEn: 'large size',
-        descriptionUr: 'بڑی سائز',
-        sortOrder: 3,
-      },
+      { code: 'A', descriptions: { en: 'small and tender', ur: 'چھوٹی اور نرم' } },
+      { code: 'B', descriptions: { en: 'medium size', ur: 'درمیانی سائز' } },
+      { code: 'C', descriptions: { en: 'large size', ur: 'بڑی سائز' } },
     ],
   },
   {
-    slug: 'brinjal',
+    id: 'brinjal',
     nameEn: 'Brinjal',
     nameUr: 'بینگن',
     aliases: ['baingan', 'bengan', 'eggplant', 'brinjal', 'بینگن'],
     grades: [
-      {
-        slug: 'long-thin',
-        nameEn: 'Long and thin',
-        nameUr: 'لمبے اور پتلے',
-        descriptionEn: 'long and thin',
-        descriptionUr: 'لمبے اور پتلے',
-        sortOrder: 1,
-      },
-      {
-        slug: 'round-big',
-        nameEn: 'Round and big',
-        nameUr: 'گول اور بڑے',
-        descriptionEn: 'round and big',
-        descriptionUr: 'گول اور بڑے',
-        sortOrder: 2,
-      },
-      {
-        slug: 'mixed',
-        nameEn: 'Mixed',
-        nameUr: 'ملے جلے',
-        descriptionEn: 'mixed sizes and shapes',
-        descriptionUr: 'ملی جلی سائز اور شکلیں',
-        sortOrder: 3,
-      },
+      { code: 'A', descriptions: { en: 'long and thin', ur: 'لمبے اور پتلے' } },
+      { code: 'B', descriptions: { en: 'round and big', ur: 'گول اور بڑے' } },
+      { code: 'C', descriptions: { en: 'mixed sizes and shapes', ur: 'ملی جلی سائز اور شکلیں' } },
     ],
   },
   {
-    slug: 'spinach',
+    id: 'spinach',
     nameEn: 'Spinach',
     nameUr: 'پالک',
     aliases: ['palak', 'spinach', 'پالک'],
     grades: [
-      {
-        slug: 'fresh-bunch',
-        nameEn: 'Fresh bunches',
-        nameUr: 'تازہ گڈیاں',
-        descriptionEn: 'fresh green leaves',
-        descriptionUr: 'تازہ سبز پتے',
-        sortOrder: 1,
-      },
-      {
-        slug: 'mixed',
-        nameEn: 'Mixed leaves',
-        nameUr: 'ملے جلے پتے',
-        descriptionEn: 'mixed leaf sizes',
-        descriptionUr: 'ملی جلی پتیاں',
-        sortOrder: 2,
-      },
-      {
-        slug: 'coarse',
-        nameEn: 'Coarse',
-        nameUr: 'موٹے پتے',
-        descriptionEn: 'coarse, thicker leaves',
-        descriptionUr: 'موٹے پتے',
-        sortOrder: 3,
-      },
+      { code: 'A', descriptions: { en: 'fresh green leaves', ur: 'تازہ سبز پتے' } },
+      { code: 'B', descriptions: { en: 'mixed leaf sizes', ur: 'ملی جلی پتیاں' } },
+      { code: 'C', descriptions: { en: 'coarse, thicker leaves', ur: 'موٹے پتے' } },
     ],
   },
 ];
 
-/** Structural checks the seed must always pass; used by tests and the seeder. */
 export function findCropGrade(
   seed: readonly CropSeed[],
-  cropSlug: string,
-  gradeSlug: string,
+  cropId: string,
+  gradeCode: string,
 ): { crop: CropSeed; grade: CropGradeSeed } | undefined {
-  const crop = seed.find((candidate) => candidate.slug === cropSlug);
+  const crop = seed.find((candidate) => candidate.id === cropId);
   if (crop === undefined) return undefined;
-  const grade = crop.grades.find((candidate) => candidate.slug === gradeSlug);
+  const grade = crop.grades.find((candidate) => candidate.code === gradeCode);
   return grade === undefined ? undefined : { crop, grade };
 }
 
+/** Structural checks the seed must always pass; used by tests and the seeder. */
 export function validateCropSeed(seed: readonly CropSeed[]): string[] {
   const problems: string[] = [];
-  const cropSlugs = new Set<string>();
+  const cropIds = new Set<string>();
 
   for (const crop of seed) {
-    if (!/^[a-z][a-z0-9-]*$/.test(crop.slug)) {
-      problems.push(`crop slug "${crop.slug}" is not kebab-case`);
+    if (!/^[a-z][a-z0-9-]*$/.test(crop.id)) {
+      problems.push(`crop id "${crop.id}" is not kebab-case`);
     }
-    if (cropSlugs.has(crop.slug)) {
-      problems.push(`duplicate crop slug "${crop.slug}"`);
+    if (cropIds.has(crop.id)) {
+      problems.push(`duplicate crop id "${crop.id}"`);
     }
-    cropSlugs.add(crop.slug);
+    cropIds.add(crop.id);
 
     if (crop.nameEn.trim() === '' || crop.nameUr.trim() === '') {
-      problems.push(`crop "${crop.slug}" is missing a name`);
+      problems.push(`crop "${crop.id}" is missing a name`);
     }
     if (crop.aliases.length === 0) {
-      problems.push(`crop "${crop.slug}" has no aliases`);
+      problems.push(`crop "${crop.id}" has no aliases`);
     }
     if (crop.grades.length < 2 || crop.grades.length > 3) {
-      problems.push(`crop "${crop.slug}" must have 2-3 grades`);
+      problems.push(`crop "${crop.id}" must have 2-3 grades`);
     }
 
-    const gradeSlugs = new Set<string>();
+    const gradeCodes = new Set<string>();
     for (const grade of crop.grades) {
-      if (!/^[a-z][a-z0-9-]*$/.test(grade.slug)) {
-        problems.push(
-          `grade slug "${grade.slug}" on "${crop.slug}" is not kebab-case`,
-        );
+      if (!/^[A-Z0-9]{1,4}$/.test(grade.code)) {
+        problems.push(`grade code "${grade.code}" on "${crop.id}" is not A-Z/0-9`);
       }
-      if (gradeSlugs.has(grade.slug)) {
-        problems.push(`duplicate grade "${grade.slug}" on "${crop.slug}"`);
+      if (gradeCodes.has(grade.code)) {
+        problems.push(`duplicate grade "${grade.code}" on "${crop.id}"`);
       }
-      gradeSlugs.add(grade.slug);
+      gradeCodes.add(grade.code);
 
       if (
-        grade.nameEn.trim() === '' ||
-        grade.nameUr.trim() === '' ||
-        grade.descriptionEn.trim() === '' ||
-        grade.descriptionUr.trim() === ''
+        grade.descriptions.en.trim() === '' ||
+        grade.descriptions.ur.trim() === ''
       ) {
         problems.push(
-          `grade "${crop.slug}/${grade.slug}" is missing name or description`,
+          `grade "${crop.id}/${grade.code}" is missing an English or Urdu description`,
         );
       }
     }

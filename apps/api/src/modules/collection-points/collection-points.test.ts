@@ -1,13 +1,13 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { COLLECTION_POINT_SEED } from './data.ts';
+import { COLLECTION_POINT_SEED } from './data';
 import {
   filterCollectionPoints,
   listCollectionPoints,
   requireCollectionPoint,
   toCollectionPointDto,
-} from './service.ts';
-import { ModuleError } from '../lib/errors.ts';
+} from './service';
+import { ModuleError } from '../lib/errors';
 
 test('the seed lists every point with a stable id', () => {
   const points = listCollectionPoints();

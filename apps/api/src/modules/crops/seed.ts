@@ -1,112 +1,89 @@
-import { CROP_SEED, type CropSeed } from './data.ts';
-import { validateCropSeed } from '../lib/crop-seed.ts';
+import { CROP_SEED, type CropSeed } from './data';
+import { validateCropSeed } from '../lib/crop-seed';
 
+/** A `crops` row exactly as the core Prisma model defines it. */
 export type CropSeedRow = {
-  slug: string;
+  id: string;
   nameEn: string;
   nameUr: string;
-  aliases: string[];
+  /** JSON: `[{ code, descriptions: { en, ur } }]` */
+  grades: Array<{
+    code: string;
+    descriptions: { en: string; ur: string; pa?: string };
+  }>;
 };
 
-export type CropGradeSeedRow = {
-  cropSlug: string;
-  slug: string;
-  nameEn: string;
-  nameUr: string;
-  descriptionEn: string;
-  descriptionUr: string;
-  sortOrder: number;
-};
-
-export type CropSeedPlan = {
-  crops: CropSeedRow[];
-  grades: CropGradeSeedRow[];
-};
-
-/** Flattens the seed into table rows. No database access, so it is easy to test. */
+/**
+ * Builds the rows to upsert. No database access, so it is easy to test, and it
+ * validates the seed (unique ids, 2-3 grades, English + Urdu text).
+ */
 export function buildCropSeedPlan(
   seed: readonly CropSeed[] = CROP_SEED,
-): CropSeedPlan {
+): CropSeedRow[] {
   const problems = validateCropSeed(seed);
   if (problems.length > 0) {
     throw new Error(`Invalid crop seed: ${problems.join('; ')}`);
   }
 
-  return {
-    crops: seed.map((crop) => ({
-      slug: crop.slug,
-      nameEn: crop.nameEn,
-      nameUr: crop.nameUr,
-      aliases: [...crop.aliases],
+  return seed.map((crop) => ({
+    id: crop.id,
+    nameEn: crop.nameEn,
+    nameUr: crop.nameUr,
+    grades: crop.grades.map((grade) => ({
+      code: grade.code,
+      descriptions: {
+        en: grade.descriptions.en,
+        ur: grade.descriptions.ur,
+        ...(grade.descriptions.pa === undefined
+          ? {}
+          : { pa: grade.descriptions.pa }),
+      },
     })),
-    grades: seed.flatMap((crop) =>
-      crop.grades.map((grade) => ({
-        cropSlug: crop.slug,
-        slug: grade.slug,
-        nameEn: grade.nameEn,
-        nameUr: grade.nameUr,
-        descriptionEn: grade.descriptionEn,
-        descriptionUr: grade.descriptionUr,
-        sortOrder: grade.sortOrder,
-      })),
-    ),
-  };
+  }));
 }
 
 /**
  * The slice of the Prisma client the seeder needs. Typed structurally so this
- * file never imports Hassan's Prisma client and stays testable with a fake.
+ * file never imports the generated client and stays testable with a fake.
+ *
+ * `grades` is `Json` in the core schema, so it is passed through as-is; the
+ * generated Prisma type is `Prisma.InputJsonValue` and this structural type
+ * stays compatible with it.
  */
 export type CropSeedDb = {
   crop: {
     upsert(args: {
-      where: { slug: string };
+      where: { id: string };
       create: CropSeedRow;
-      update: Omit<CropSeedRow, 'slug'>;
+      update: Omit<CropSeedRow, 'id'>;
     }): Promise<{ id: string }>;
-  };
-  cropGrade: {
-    deleteMany(args: { where: { cropId: string } }): Promise<unknown>;
-    createMany(args: {
-      data: Array<Omit<CropGradeSeedRow, 'cropSlug'> & { cropId: string }>;
-    }): Promise<{ count: number }>;
   };
 };
 
 /**
- * Idempotent: upserts crops by slug, then replaces their grades. Called from
- * Hassan's `apps/api/prisma/seed.ts` after the crops/crop_grades tables exist.
+ * Idempotent: upserts each crop by id (which is also the crop slug) and
+ * replaces its JSON grades. Called from `apps/api/prisma/seed.ts`.
  */
 export async function seedCrops(
   db: CropSeedDb,
   seed: readonly CropSeed[] = CROP_SEED,
 ): Promise<{ crops: number; grades: number }> {
-  const plan = buildCropSeedPlan(seed);
-  let grades = 0;
+  const rows = buildCropSeedPlan(seed);
 
-  for (const crop of plan.crops) {
-    const saved = await db.crop.upsert({
-      where: { slug: crop.slug },
-      create: crop,
+  for (const row of rows) {
+    await db.crop.upsert({
+      where: { id: row.id },
+      create: row,
       update: {
-        nameEn: crop.nameEn,
-        nameUr: crop.nameUr,
-        aliases: crop.aliases,
+        nameEn: row.nameEn,
+        nameUr: row.nameUr,
+        grades: row.grades,
       },
     });
-
-    await db.cropGrade.deleteMany({ where: { cropId: saved.id } });
-
-    const rows = plan.grades
-      .filter((grade) => grade.cropSlug === crop.slug)
-      .map(({ cropSlug: _cropSlug, ...grade }) => ({
-        ...grade,
-        cropId: saved.id,
-      }));
-
-    const created = await db.cropGrade.createMany({ data: rows });
-    grades += created.count;
   }
 
-  return { crops: plan.crops.length, grades };
+  return {
+    crops: rows.length,
+    grades: rows.reduce((total, row) => total + row.grades.length, 0),
+  };
 }

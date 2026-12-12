@@ -5,8 +5,8 @@
  * the reference/tracking here. Bykea is M3 and lands behind the same interface,
  * so a broken Bykea config falls back to manual without touching orders.
  */
-import { ModuleError } from '../lib/errors.ts';
-import type { DeliveryProviderId, DeliveryRoute } from './fee.ts';
+import { ModuleError } from '../lib/errors';
+import type { DeliveryProviderId, DeliveryRoute } from './fee';
 
 export type DeliveryContact = {
   name: string;

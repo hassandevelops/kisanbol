@@ -12,21 +12,21 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
 import {
   normaliseIsoDate,
   parseAmisCsv,
   type AmisParseOptions,
   type ColumnMap,
   type ParseResult,
-} from './parse.ts';
-import { parseAmisHtml } from './html.ts';
+} from './parse';
+import { parseAmisHtml } from './html';
 import {
   MandiService,
   createPrismaMandiRepository,
   todayInPakistan,
   type PrismaMandiLike,
-} from './service.ts';
+} from './service';
 
 export type ImportOptions = {
   file?: string;

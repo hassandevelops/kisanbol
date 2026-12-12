@@ -1,20 +1,20 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { CROP_SEED } from './data.ts';
-import { cropListResponseSchema, cropParamsSchema } from './schema.ts';
-import { listCrops, type CropDto } from './service.ts';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
+import { CROP_SEED } from './data';
+import { cropListResponseSchema, cropParamsSchema } from './schema';
+import { listCrops, type CropDto } from './service';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
 
 export type CropsPluginOptions = {
   /**
    * Server-owned data source. Defaults to the static seed so the plugin runs
-   * before Hassan's crop table exists; swap for a Prisma-backed loader later.
+   * before core exposes a crop loader; swap for a Prisma-backed loader later.
    */
   getCrops?: () => Promise<CropDto[]>;
 };
 
 export const cropsPlugin: FastifyPluginAsync<CropsPluginOptions> = async (
   app,
-  options,
+  options = {},
 ) => {
   const getCrops = options.getCrops ?? (async () => listCrops(CROP_SEED));
 
@@ -56,30 +56,26 @@ export const cropsPlugin: FastifyPluginAsync<CropsPluginOptions> = async (
     }
   });
 
-  app.get('/v1/crops/:slug', async (request, reply) => {
+  app.get('/v1/crops/:id', async (request, reply) => {
     const params = cropParamsSchema.safeParse(request.params);
     if (!params.success) {
       return reply
         .status(400)
         .send(
           toErrorBody(
-            new ModuleError('invalid_filters', 400, 'A crop slug is required.'),
+            new ModuleError('invalid_filters', 400, 'A crop id is required.'),
           ),
         );
     }
 
     try {
       const crops = await getCrops();
-      const crop = crops.find(
-        (candidate) =>
-          candidate.id === params.data.slug ||
-          candidate.slug === params.data.slug,
-      );
+      const crop = crops.find((candidate) => candidate.id === params.data.id);
       if (crop === undefined) {
         throw new ModuleError(
           'crop_not_found',
           404,
-          `No crop with id "${params.data.slug}".`,
+          `No crop with id "${params.data.id}".`,
         );
       }
       return reply.send(crop);

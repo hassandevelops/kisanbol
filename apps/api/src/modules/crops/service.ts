@@ -1,41 +1,46 @@
-import { CROP_SEED, type CropSeed } from './data.ts';
-import { resolveCropByText } from '../lib/crop-matching.ts';
-import { ModuleError } from '../lib/errors.ts';
+/**
+ * Crop DTOs.
+ *
+ * The shape mirrors the core `Crop` model exactly (`id`, `nameEn`, `nameUr`,
+ * `grades` JSON), so the API can pass rows through without inventing fields the
+ * database does not have.
+ */
+import { CROP_SEED, type CropGradeSeed, type CropSeed } from './data';
+import { resolveCropByText } from '../lib/crop-matching';
+import { ModuleError } from '../lib/errors';
 
 export type CropGradeDto = {
-  slug: string;
-  nameEn: string;
-  nameUr: string;
-  descriptionEn: string;
-  descriptionUr: string;
-  sortOrder: number;
+  code: string;
+  descriptions: { en: string; ur: string; pa?: string };
 };
 
 export type CropDto = {
-  /** Stable public id. Equals the slug until Hassan's crop table supplies UUIDs. */
+  /** Stable crop id, e.g. "tomato". This is also the URL slug. */
   id: string;
-  slug: string;
   nameEn: string;
   nameUr: string;
   grades: CropGradeDto[];
 };
 
+function toGradeDto(grade: CropGradeSeed): CropGradeDto {
+  return {
+    code: grade.code,
+    descriptions: {
+      en: grade.descriptions.en,
+      ur: grade.descriptions.ur,
+      ...(grade.descriptions.pa === undefined
+        ? {}
+        : { pa: grade.descriptions.pa }),
+    },
+  };
+}
+
 export function toCropDto(crop: CropSeed): CropDto {
   return {
-    id: crop.slug,
-    slug: crop.slug,
+    id: crop.id,
     nameEn: crop.nameEn,
     nameUr: crop.nameUr,
-    grades: crop.grades
-      .map((grade) => ({
-        slug: grade.slug,
-        nameEn: grade.nameEn,
-        nameUr: grade.nameUr,
-        descriptionEn: grade.descriptionEn,
-        descriptionUr: grade.descriptionUr,
-        sortOrder: grade.sortOrder,
-      }))
-      .sort((a, b) => a.sortOrder - b.sortOrder),
+    grades: crop.grades.map(toGradeDto),
   };
 }
 
@@ -45,26 +50,16 @@ export function listCrops(seed: readonly CropSeed[] = CROP_SEED): CropDto[] {
 
 export function findCrop(
   seed: readonly CropSeed[],
-  slugOrId: string,
+  id: string,
 ): CropDto | undefined {
-  const crop = seed.find(
-    (candidate) =>
-      candidate.slug === slugOrId || toCropDto(candidate).id === slugOrId,
-  );
+  const crop = seed.find((candidate) => candidate.id === id);
   return crop === undefined ? undefined : toCropDto(crop);
 }
 
-export function requireCrop(
-  seed: readonly CropSeed[],
-  slugOrId: string,
-): CropDto {
-  const crop = findCrop(seed, slugOrId);
+export function requireCrop(seed: readonly CropSeed[], id: string): CropDto {
+  const crop = findCrop(seed, id);
   if (crop === undefined) {
-    throw new ModuleError(
-      'crop_not_found',
-      404,
-      `No crop with id "${slugOrId}".`,
-    );
+    throw new ModuleError('crop_not_found', 404, `No crop with id "${id}".`);
   }
   return crop;
 }

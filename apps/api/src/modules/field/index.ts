@@ -1,20 +1,20 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
-import { requireActor, type Actor } from '../lib/actor.ts';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
+import { requireActor, type Actor } from '../lib/actor';
 import {
   farmerVerifySchema,
   fieldAssignmentQuerySchema,
   fieldCheckInSchema,
   photoUploadRequestSchema,
-} from './schema.ts';
-import type { FieldService } from './service.ts';
+} from './schema';
+import type { FieldService } from './service';
 
 export type FieldPluginOptions = {
   /** Built by the server with the core order/farmer actions injected. */
   service?: FieldService;
 };
 
-const FIELD_ROLES = ['field', 'ops', 'admin'] as const;
+const FIELD_ROLES = ['field_agent', 'ops'] as const; // matches packages/shared ROLES
 
 function unavailable(reply: FastifyReply, message: string) {
   return reply
@@ -42,7 +42,7 @@ function actorOr401(
 
 export const fieldPlugin: FastifyPluginAsync<FieldPluginOptions> = async (
   app,
-  options,
+  options = {},
 ) => {
   app.get('/v1/field/assignments', async (request, reply) => {
     const actor = actorOr401(request, reply);

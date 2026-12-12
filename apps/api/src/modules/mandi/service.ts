@@ -6,9 +6,9 @@
  * price yet, the caller gets a typed error and the voice agent lets the farmer
  * name his own price (CLAUDE.md rule 6).
  */
-import { ModuleError } from '../lib/errors.ts';
-import { computeSuggestedPrice, type SuggestPriceOptions } from './suggest.ts';
-import type { MandiPriceRecord } from './parse.ts';
+import { ModuleError } from '../lib/errors';
+import { computeSuggestedPrice, type SuggestPriceOptions } from './suggest';
+import type { MandiPriceRecord } from './parse';
 
 export type MandiPriceQuery = {
   cropId: string;
@@ -18,7 +18,7 @@ export type MandiPriceQuery = {
 };
 
 export type MandiPriceDto = {
-  cropSlug: string;
+  cropId: string;
   mandi: string;
   district: string;
   date: string;
@@ -32,7 +32,7 @@ export type MandiPriceDto = {
 
 export interface MandiRepository {
   findLatestPrice(input: {
-    cropSlug: string;
+    cropId: string;
     district: string;
     onOrBefore: string;
   }): Promise<MandiPriceRecord | null>;
@@ -70,7 +70,7 @@ export class MandiService {
     let record: MandiPriceRecord | null;
     try {
       record = await this.repo.findLatestPrice({
-        cropSlug: query.cropId,
+        cropId: query.cropId,
         district: query.district,
         onOrBefore,
       });
@@ -100,7 +100,7 @@ export class MandiService {
     );
 
     return {
-      cropSlug: record.cropSlug,
+      cropId: record.cropId,
       mandi: record.mandi,
       district: record.district,
       date: record.date,
@@ -135,7 +135,7 @@ export class MandiService {
 export type PrismaMandiLike = {
   crop: {
     findUnique(args: {
-      where: { slug: string };
+      where: { id: string };
     }): Promise<{ id: string } | null>;
   };
   mandiPrice: {
@@ -163,21 +163,22 @@ export function createPrismaMandiRepository(
 ): MandiRepository {
   const cropIds = new Map<string, string>();
 
-  async function cropIdFor(slug: string): Promise<string> {
-    const cached = cropIds.get(slug);
+  /** Crop.id is the slug in the core schema, so this is a cache, not a lookup. */
+  async function cropIdFor(id: string): Promise<string> {
+    const cached = cropIds.get(id);
     if (cached !== undefined) return cached;
 
-    const crop = await db.crop.findUnique({ where: { slug } });
+    const crop = await db.crop.findUnique({ where: { id } });
     if (crop === null) {
-      throw new ModuleError('crop_not_found', 404, `No crop "${slug}".`);
+      throw new ModuleError('crop_not_found', 404, `No crop "${id}".`);
     }
-    cropIds.set(slug, crop.id);
+    cropIds.set(id, crop.id);
     return crop.id;
   }
 
   return {
     async findLatestPrice(input) {
-      const cropId = await cropIdFor(input.cropSlug);
+      const cropId = await cropIdFor(input.cropId);
       const row = await db.mandiPrice.findFirst({
         where: {
           cropId,
@@ -195,7 +196,7 @@ export function createPrismaMandiRepository(
           : String(row.date).slice(0, 10);
 
       return {
-        cropSlug: input.cropSlug,
+        cropId: input.cropId,
         mandi: row.mandi,
         district: row.district ?? input.district,
         date,
@@ -209,7 +210,7 @@ export function createPrismaMandiRepository(
     async upsertPrices(records) {
       let upserted = 0;
       for (const record of records) {
-        const cropId = await cropIdFor(record.cropSlug);
+        const cropId = await cropIdFor(record.cropId);
         const date = new Date(`${record.date}T00:00:00.000Z`);
         await db.mandiPrice.upsert({
           where: {

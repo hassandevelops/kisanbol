@@ -1,8 +1,8 @@
-import { ModuleError } from '../lib/errors.ts';
+import { ModuleError } from '../lib/errors';
 import {
   COLLECTION_POINT_SEED,
   type CollectionPointSeed,
-} from './data.ts';
+} from './data';
 
 export type CollectionPointDto = {
   id: string;

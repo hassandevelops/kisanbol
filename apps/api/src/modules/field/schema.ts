@@ -12,7 +12,7 @@ export const fieldAssignmentSchema = z.object({
   farmerId: z.string().min(1),
   pointId: z.string().min(1),
   expectedQtyG: z.number().int().positive(),
-  cropSlug: z.string().min(1),
+  cropId: z.string().min(1),
   farmerName: z.string().min(1),
   farmerPhoneMasked: z.string().min(1),
 });

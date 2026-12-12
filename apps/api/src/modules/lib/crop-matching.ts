@@ -6,7 +6,7 @@
  */
 
 export type MatchableCrop = {
-  slug: string;
+  id: string;
   nameEn: string;
   aliases: readonly string[];
 };
@@ -37,7 +37,7 @@ export function resolveCropByText<T extends MatchableCrop>(
   let best: { crop: T; score: number } | undefined;
 
   for (const crop of crops) {
-    const names = [crop.slug, crop.nameEn, ...crop.aliases]
+    const names = [crop.id, crop.nameEn, ...crop.aliases]
       .map(normaliseForMatch)
       .filter((name) => name.length > 0);
 

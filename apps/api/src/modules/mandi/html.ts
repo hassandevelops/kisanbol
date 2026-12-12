@@ -9,14 +9,14 @@
  * These pages never say which city/district they are for in the table, so the
  * caller must pass `date` and `district`.
  */
-import { ModuleError } from '../lib/errors.ts';
+import { ModuleError } from '../lib/errors';
 import {
   normaliseHeader,
   parseAmisRows,
   type AmisParseOptions,
   type CsvRow,
   type ParseResult,
-} from './parse.ts';
+} from './parse';
 
 const ENTITIES: Record<string, string> = {
   '&amp;': '&',

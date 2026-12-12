@@ -4,8 +4,8 @@
  * Never returns a full phone number, CNIC or wallet; the farmer page gets a
  * masked phone only because ops support needs to recognise the account.
  */
-import { ModuleError } from '../lib/errors.ts';
-import { maskPhone } from '../lib/privacy.ts';
+import { ModuleError } from '../lib/errors';
+import { maskPhone } from '../lib/privacy';
 import {
   buildListingQuery,
   todayIso,
@@ -16,7 +16,7 @@ import {
   type ListingFilters,
   type ListingQuery,
   type ListingRow,
-} from './query.ts';
+} from './query';
 
 export interface CatalogueRepository {
   findListings(query: ListingQuery): Promise<ListingRow[]>;
@@ -89,7 +89,7 @@ export function createCatalogueService(
           village: row.village,
           tehsil: row.tehsil,
           district: row.district,
-          verified: row.verified,
+          verified: row.status === 'verified',
           phoneMasked: maskPhone(row.phone),
           rating: row.rating,
           ordersCompleted: row.ordersCompleted,

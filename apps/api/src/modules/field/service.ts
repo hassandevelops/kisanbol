@@ -9,18 +9,18 @@
  * Money and order state stay in core. A failed core call leaves no check
  * record behind, so ops can retry without double-counting.
  */
-import { ModuleError, fromCoreError } from '../lib/errors.ts';
+import { ModuleError, fromCoreError } from '../lib/errors';
 import type {
   CoreFarmerActions,
   CoreOrderActions,
   PhotoSigner,
-} from '../lib/core-services.ts';
+} from '../lib/core-services';
 import {
   isPhotoContentType,
   validatePhotoKeys,
   weighVerdict,
   type PhotoContentType,
-} from './rules.ts';
+} from './rules';
 
 export type FieldCheckStatus = 'confirmed' | 'cancelled';
 
@@ -44,7 +44,7 @@ export type FieldAssignment = {
   farmerId: string;
   pointId: string;
   expectedQtyG: number;
-  cropSlug: string;
+  cropId: string;
   farmerName: string;
   /** Masked phone for the agent's own list; never the full number. */
   farmerPhoneMasked: string;
@@ -62,7 +62,6 @@ export interface FieldRepository {
 
 export type CheckInInput = {
   orderId: string;
-  agentId: string;
   confirmedQtyG: number;
   photoKeys: string[];
   /** Required when the weight is outside the free allowance. */

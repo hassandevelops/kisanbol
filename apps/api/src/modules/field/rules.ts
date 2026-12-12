@@ -6,7 +6,7 @@
  * accepted silently, a large one needs a reason from the agent, and anything
  * absurd (a typo, a swapped order) is rejected outright.
  */
-import { ModuleError } from '../lib/errors.ts';
+import { ModuleError } from '../lib/errors';
 
 /** Accepted without comment: 10% or 500 g, whichever is larger. */
 export const FREE_VARIANCE_PCT = 10;

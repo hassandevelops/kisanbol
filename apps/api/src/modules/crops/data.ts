@@ -10,4 +10,4 @@ export {
   validateCropSeed,
   type CropGradeSeed,
   type CropSeed,
-} from '../lib/crop-seed.ts';
+} from '../lib/crop-seed';

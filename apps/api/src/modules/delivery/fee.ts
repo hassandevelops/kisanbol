@@ -6,8 +6,8 @@
  * one config object and can be overridden by the server. The buyer always sees
  * the fee before paying, and the farmer pays nothing for transport.
  */
-import { ModuleError } from '../lib/errors.ts';
-import { roundToStep } from '../lib/units.ts';
+import { ModuleError } from '../lib/errors';
+import { roundToStep } from '../lib/units';
 
 export type DeliveryRoute = 'A' | 'B' | 'C';
 export type DeliveryProviderId = 'manual' | 'bykea';

@@ -1,27 +1,27 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   PILOT_DELIVERY_RATES,
   chooseRoute,
   quoteDeliveryFee,
   type DeliveryRates,
-} from './fee.ts';
+} from './fee';
 import {
   createBykeaProvider,
   createManualProvider,
   createProviderRegistry,
   type BykeaTransport,
   type DeliveryProviders,
-} from './provider.ts';
+} from './provider';
 import {
   createDeliveryService,
   validateScheduleInput,
   type DeliveryRecord,
   type DeliveryRepository,
   type ScheduleDeliveryInput,
-} from './service.ts';
-import { ModuleError } from '../lib/errors.ts';
-import type { CoreOrderActions } from '../lib/core-services.ts';
+} from './service';
+import { ModuleError } from '../lib/errors';
+import type { CoreOrderActions } from '../lib/core-services';
 
 const NOW = new Date('2026-12-12T06:00:00.000Z');
 const now = () => NOW;

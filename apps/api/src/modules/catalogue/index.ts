@@ -1,8 +1,8 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
-import { normaliseListingFilters } from './query.ts';
-import { farmerParamsSchema } from './schema.ts';
-import type { CatalogueService } from './service.ts';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
+import { normaliseListingFilters } from './query';
+import { farmerParamsSchema } from './schema';
+import type { CatalogueService } from './service';
 
 export type CataloguePluginOptions = {
   /**
@@ -29,7 +29,7 @@ function unavailable(reply: FastifyReply) {
 
 export const cataloguePlugin: FastifyPluginAsync<
   CataloguePluginOptions
-> = async (app, options) => {
+> = async (app, options = {}) => {
   app.get('/v1/listings', async (request, reply) => {
     if (options.service === undefined) return unavailable(reply);
 

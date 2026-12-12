@@ -28,19 +28,17 @@ export const listingCardSchema = z.object({
   listingId: z.string().min(1),
   farmerId: z.string().min(1),
   farmerName: z.string().min(1),
-  village: z.string().nullable(),
-  district: z.string().nullable(),
+  village: z.string().min(1),
+  district: z.string().min(1),
   verified: z.boolean(),
-  cropSlug: z.string().min(1),
+  cropId: z.string().min(1),
   cropNameEn: z.string().min(1),
   cropNameUr: z.string().min(1),
-  gradeSlug: z.string().min(1),
-  gradeNameEn: z.string().min(1),
+  grade: z.string().min(1).max(40),
   qtyAvailableG: z.number().int().positive(),
   pricePerKgPaisa: z.number().int().positive(),
   readyFrom: isoDate,
   availableUntil: isoDate,
-  photoUrl: z.string().url().nullable(),
 });
 
 export const listingPageSchema = z.object({
@@ -59,9 +57,9 @@ export const farmerShopSchema = z.object({
   farmer: z.object({
     id: z.string().min(1),
     name: z.string().min(1),
-    village: z.string().nullable(),
-    tehsil: z.string().nullable(),
-    district: z.string().nullable(),
+    village: z.string().min(1),
+    tehsil: z.string().min(1),
+    district: z.string().min(1),
     verified: z.boolean(),
     phoneMasked: z.string().min(1),
     rating: z
@@ -71,7 +69,7 @@ export const farmerShopSchema = z.object({
   }),
   crops: z.array(
     z.object({
-      slug: z.string().min(1),
+      id: z.string().min(1),
       nameEn: z.string().min(1),
       nameUr: z.string().min(1),
     }),

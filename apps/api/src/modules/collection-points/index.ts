@@ -1,12 +1,12 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { ModuleError, isModuleError, toErrorBody } from '../lib/errors.ts';
-import { COLLECTION_POINT_SEED } from './data.ts';
-import { collectionPointQuerySchema } from './schema.ts';
+import { ModuleError, isModuleError, toErrorBody } from '../lib/errors';
+import { COLLECTION_POINT_SEED } from './data';
+import { collectionPointQuerySchema } from './schema';
 import {
   filterCollectionPoints,
   listCollectionPoints,
   type CollectionPointDto,
-} from './service.ts';
+} from './service';
 
 export type CollectionPointsPluginOptions = {
   /** Injected by the server once collection points live in Postgres. */
@@ -15,7 +15,7 @@ export type CollectionPointsPluginOptions = {
 
 export const collectionPointsPlugin: FastifyPluginAsync<
   CollectionPointsPluginOptions
-> = async (app, options) => {
+> = async (app, options = {}) => {
   const getPoints =
     options.getPoints ?? (async () => listCollectionPoints(COLLECTION_POINT_SEED));
 

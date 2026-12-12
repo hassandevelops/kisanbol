@@ -4,7 +4,7 @@
  * Core's auth (@fastify/jwt + role guard) sets `request.user`. Modules check
  * the role again as defence in depth, but never create or parse tokens.
  */
-import { ModuleError } from './errors.ts';
+import { ModuleError } from './errors';
 
 export type Actor = { id: string; role: string };
 

@@ -1,34 +1,28 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { CROP_SEED, validateCropSeed } from '../lib/crop-seed.ts';
-import {
-  findCrop,
-  listCrops,
-  matchCrop,
-  requireCrop,
-  toCropDto,
-} from './service.ts';
-import { buildCropSeedPlan, seedCrops, type CropSeedDb } from './seed.ts';
-import { ModuleError } from '../lib/errors.ts';
+import { CROP_SEED, validateCropSeed } from '../lib/crop-seed';
+import { findCrop, listCrops, matchCrop, requireCrop, toCropDto } from './service';
+import { buildCropSeedPlan, seedCrops, type CropSeedDb } from './seed';
+import { ModuleError } from '../lib/errors';
 
-test('seed is valid: unique slugs, 2-3 grades each, both languages', () => {
+test('seed is valid: unique ids, 2-3 graded A/B/C, both languages', () => {
   assert.deepEqual(validateCropSeed(CROP_SEED), []);
 });
 
-test('listCrops returns every crop sorted with grades in sort order', () => {
+test('listCrops returns every crop with its grades in seed order', () => {
   const crops = listCrops();
   assert.equal(crops.length, CROP_SEED.length);
 
-  const tomato = crops.find((crop) => crop.slug === 'tomato');
+  const tomato = crops.find((crop) => crop.id === 'tomato');
   assert.ok(tomato);
   assert.deepEqual(
-    tomato.grades.map((grade) => grade.sortOrder),
-    [1, 2, 3],
+    tomato.grades.map((grade) => grade.code),
+    ['A', 'B', 'C'],
   );
-  assert.equal(tomato.grades[0]?.descriptionEn, 'big, red and firm');
+  assert.equal(tomato.grades[0]?.descriptions.en, 'big, red and firm');
 });
 
-test('findCrop accepts the id and the slug and rejects unknown crops', () => {
+test('findCrop accepts the id and rejects unknown crops', () => {
   assert.equal(findCrop(CROP_SEED, 'tomato')?.nameEn, 'Tomato');
   assert.equal(findCrop(CROP_SEED, 'nope'), undefined);
 });
@@ -45,37 +39,38 @@ test('requireCrop throws a typed 404', () => {
 
 test('matchCrop maps spoken and AMIS-style text to a crop', () => {
   assert.equal(
-    matchCrop(CROP_SEED, 'Mujhe 50 kg tamatar bechna hai')?.slug,
+    matchCrop(CROP_SEED, 'Mujhe 50 kg tamatar bechna hai')?.id,
     'tomato',
   );
-  assert.equal(matchCrop(CROP_SEED, 'بھنڈی توری')?.slug, 'okra');
-  assert.equal(matchCrop(CROP_SEED, 'Potato Fresh')?.slug, 'potato');
+  assert.equal(matchCrop(CROP_SEED, 'بھنڈی توری')?.id, 'okra');
+  assert.equal(matchCrop(CROP_SEED, 'Potato Fresh')?.id, 'potato');
   assert.equal(matchCrop(CROP_SEED, 'wheat'), undefined);
   assert.equal(matchCrop(CROP_SEED, '   '), undefined);
 });
 
-test('crop DTO never invents extra fields', () => {
+test('crop DTO matches the core Crop model and adds nothing', () => {
   const dto = toCropDto(CROP_SEED[0]!);
   assert.deepEqual(Object.keys(dto).sort(), [
     'grades',
     'id',
     'nameEn',
     'nameUr',
-    'slug',
   ]);
+  assert.deepEqual(Object.keys(dto.grades[0]!).sort(), ['code', 'descriptions']);
 });
 
-test('buildCropSeedPlan links every grade to a known crop', () => {
-  const plan = buildCropSeedPlan();
-  assert.equal(plan.crops.length, CROP_SEED.length);
-  assert.equal(
-    plan.grades.length,
-    CROP_SEED.reduce((total, crop) => total + crop.grades.length, 0),
-  );
-
-  const slugs = new Set(plan.crops.map((crop) => crop.slug));
-  for (const grade of plan.grades) {
-    assert.ok(slugs.has(grade.cropSlug), `orphan grade ${grade.slug}`);
+test('buildCropSeedPlan returns one row per crop with JSON grades', () => {
+  const rows = buildCropSeedPlan();
+  assert.equal(rows.length, CROP_SEED.length);
+  for (const row of rows) {
+    assert.deepEqual(Object.keys(row).sort(), [
+      'grades',
+      'id',
+      'nameEn',
+      'nameUr',
+    ]);
+    assert.equal(row.grades.length, 3);
+    assert.equal(row.grades[0]?.code, 'A');
   }
 });
 
@@ -84,7 +79,7 @@ test('buildCropSeedPlan rejects a broken seed', () => {
     () =>
       buildCropSeedPlan([
         {
-          slug: 'Bad Slug',
+          id: 'Bad Slug',
           nameEn: 'Bad',
           nameUr: '',
           aliases: [],
@@ -95,33 +90,29 @@ test('buildCropSeedPlan rejects a broken seed', () => {
   );
 });
 
-test('seedCrops upserts crops and replaces their grades', async () => {
-  const calls = { upserts: 0, deletes: 0, creates: 0 };
-  let nextId = 0;
+test('seedCrops upserts every crop by id, idempotently', async () => {
+  const seen: Array<{ where: { id: string }; grades: unknown }> = [];
 
   const db: CropSeedDb = {
     crop: {
-      async upsert() {
-        calls.upserts += 1;
-        nextId += 1;
-        return { id: `crop-${nextId}` };
-      },
-    },
-    cropGrade: {
-      async deleteMany() {
-        calls.deletes += 1;
-        return { count: 0 };
-      },
-      async createMany(args) {
-        calls.creates += args.data.length;
-        return { count: args.data.length };
+      async upsert(args) {
+        seen.push({ where: args.where, grades: args.create.grades });
+        return { id: args.where.id };
       },
     },
   };
 
-  const result = await seedCrops(db);
-  assert.equal(result.crops, CROP_SEED.length);
-  assert.equal(result.grades, calls.creates);
-  assert.equal(calls.upserts, CROP_SEED.length);
-  assert.equal(calls.deletes, CROP_SEED.length);
+  const first = await seedCrops(db);
+  const second = await seedCrops(db);
+
+  assert.deepEqual(first, {
+    crops: CROP_SEED.length,
+    grades: CROP_SEED.length * 3,
+  });
+  assert.deepEqual(second, first);
+  assert.equal(seen.length, CROP_SEED.length * 2);
+  assert.deepEqual(
+    seen.map((call) => call.where.id).slice(0, CROP_SEED.length),
+    CROP_SEED.map((crop) => crop.id),
+  );
 });

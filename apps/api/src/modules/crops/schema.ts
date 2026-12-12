@@ -1,24 +1,22 @@
 /**
  * Draft API contract for the crops endpoints.
  *
- * Source of truth until these schemas are moved into `packages/shared` by a PR
- * to Hassan (see `apps/api/src/modules/HANDOFF.md`). The shape here is what the
- * buyer app and ops panel should mock against.
+ * Moves into `packages/shared` by PR (see `modules/HANDOFF.md`). The shape
+ * mirrors the core `Crop` model so the app and the database agree.
  */
 import { z } from 'zod';
 
 export const cropGradeSchema = z.object({
-  slug: z.string().min(1),
-  nameEn: z.string().min(1),
-  nameUr: z.string().min(1),
-  descriptionEn: z.string().min(1),
-  descriptionUr: z.string().min(1),
-  sortOrder: z.number().int().nonnegative(),
+  code: z.string().min(1).max(4),
+  descriptions: z.object({
+    en: z.string().min(1),
+    ur: z.string().min(1),
+    pa: z.string().min(1).optional(),
+  }),
 });
 
 export const cropSchema = z.object({
-  id: z.string().min(1),
-  slug: z.string().min(1),
+  id: z.string().min(1).max(64),
   nameEn: z.string().min(1),
   nameUr: z.string().min(1),
   grades: z.array(cropGradeSchema).min(2).max(3),
@@ -29,7 +27,7 @@ export const cropListResponseSchema = z.object({
 });
 
 export const cropParamsSchema = z.object({
-  slug: z.string().min(1).max(64),
+  id: z.string().min(1).max(64),
 });
 
 export type CropGradeDto = z.infer<typeof cropGradeSchema>;

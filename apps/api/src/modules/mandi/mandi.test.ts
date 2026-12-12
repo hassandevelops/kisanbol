@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
@@ -6,17 +6,17 @@ import {
   parseAmisCsv,
   parseCsv,
   parseRupees,
-} from './parse.ts';
-import { parseAmisHtml } from './html.ts';
-import { computeSuggestedPrice } from './suggest.ts';
+} from './parse';
+import { parseAmisHtml } from './html';
+import { computeSuggestedPrice } from './suggest';
 import {
   MandiService,
   todayInPakistan,
   type MandiRepository,
-} from './service.ts';
-import { parseImportArgs, runMandiImport } from './import.ts';
-import { ModuleError } from '../lib/errors.ts';
-import type { MandiPriceRecord } from './parse.ts';
+} from './service';
+import { parseImportArgs, runMandiImport } from './import';
+import { ModuleError } from '../lib/errors';
+import type { MandiPriceRecord } from './parse';
 
 const csvText = await readFile(
   new URL('./__fixtures__/amis-city-prices.csv', import.meta.url),
@@ -29,7 +29,7 @@ const htmlText = await readFile(
 
 function record(): MandiPriceRecord {
   return {
-    cropSlug: 'tomato',
+    cropId: 'tomato',
     mandi: 'Multan',
     district: 'Multan',
     date: '2026-12-12',
@@ -72,16 +72,16 @@ test('the AMIS fixture yields clean per-kg records', () => {
     ['invalid_price', 'price_range_invalid', 'unknown_crop'],
   );
 
-  const tomato = result.records.find((row) => row.cropSlug === 'tomato');
+  const tomato = result.records.find((row) => row.cropId === 'tomato');
   assert.ok(tomato);
   assert.equal(tomato.modalPaisaPerKg, 5800, 'last duplicate row wins');
   assert.equal(tomato.date, '2026-12-12');
 
-  const okra = result.records.find((row) => row.cropSlug === 'okra');
+  const okra = result.records.find((row) => row.cropId === 'okra');
   assert.ok(okra);
   assert.equal(okra.maxPaisaPerKg, 23800);
 
-  const potato = result.records.find((row) => row.cropSlug === 'potato');
+  const potato = result.records.find((row) => row.cropId === 'potato');
   assert.ok(potato);
   assert.equal(potato.mandi, 'Shujabad');
 });
@@ -135,7 +135,7 @@ test('HTML city page is read, Graph column dropped, per-dozen rows rejected', ()
   assert.equal(result.rejected.length, 1);
   assert.equal(result.rejected[0]?.reason, 'unknown_crop');
 
-  const tomato = result.records.find((row) => row.cropSlug === 'tomato');
+  const tomato = result.records.find((row) => row.cropId === 'tomato');
   assert.ok(tomato);
   assert.equal(tomato.minPaisaPerKg, 5500);
   assert.equal(tomato.maxPaisaPerKg, 5950);
