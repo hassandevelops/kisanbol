@@ -1,43 +1,48 @@
-# Anjum: core backend
+# Anjum: backend modules
 
 Branch: `anjum/backend`. Read [CLAUDE.md](../../CLAUDE.md) first.
 
+You build backend features the app can survive without. If one of your modules breaks, that feature stops, but farmers can still onboard and list, and buyers can still order and pay. Keep it that way.
+
 ## You own
-- `apps/api/` — Fastify API, Prisma schema + migrations, pg-boss jobs, payments, delivery providers, API deployment
-- `packages/shared/` — the API contract (Zod schemas, enums, unit helpers)
+- `apps/api/src/modules/` — one folder per module, each a Fastify plugin:
+  - `catalogue/` — browse listings (filters: crop, distance, price, ready date), farmer shop page (read-only)
+  - `crops/` — crops + grades seed data for the pilot district
+  - `mandi/` — mandi price import + `/internal/agent/mandi-price` suggested price
+  - `ratings/` — buyer ratings of orders and farmers
+  - `delivery/` — manual booking by ops, Bykea provider, delivery fee quote, tracking
+  - `collection-points/`
+  - `ops/`, `field/` — endpoints for the ops panel and field pages (verify farmer, photos, weight + grade, queues), calling core service functions
+  - `metrics/` — queries for the PRD success metrics
 
 ## Do not edit
-`apps/voice/`, `docs/`, root config, `.github/` (Hassan), `apps/buyer/` and `apps/ops/` (Wilayat). Open an issue for them instead.
+`apps/api/src/core/`, `apps/api/prisma/`, `apps/api/src/server.ts`, `packages/shared/`, `apps/voice/`, `docs/`, root config (Hassan); `apps/buyer/`, `apps/ops/` (Wilayat).
 
-## You provide
-- `/internal/agent/*` for the voice service ([TECH_SPEC §6](../TECH_SPEC.md#6-service-boundaries-the-contract-between-members))
-- `/v1/*` for the buyer app, ops panel and field pages
-- Calls to the voice service's `POST /outbound/calls` from jobs (mock it locally; the real voice service runs on Hassan's machine)
-- The schema in `packages/shared` for each endpoint **before** you implement it, so Hassan and Wilayat can build against it
+Need a new table, a schema field, or a new core service function? Open a small PR or issue for Hassan. Add the Zod schema for each of your endpoints to `packages/shared` by PR before you build it.
+
+## Module rules
+- Read core tables freely; write only your own tables. Changes to orders, money or farmer status go through core service functions (e.g. `orders.schedulePickup`, `orders.markPickedUp`, `farmers.verify`).
+- Never import one module from another; share through core or `packages/shared`.
+- Return clear errors; callers are built to carry on if your endpoint fails.
+- Each module has its own tests.
 
 ## Checklist
 **M0**
-- [ ] TypeScript base config for the API, lint, CI job (typecheck + test on PR)
-- [ ] Docker Compose Postgres; Prisma schema v0 (farmers, crops, listings, buyers, calls)
-- [ ] `packages/shared` v0: enums, money/weight helpers, farmer + listing schemas
-- [ ] `apps/api/.env.example`, seed script (crops + grades for pilot district)
+- [ ] Crops + grades seed for the pilot district
+- [ ] Find a mandi price data source (e.g. Punjab agricultural market information) and write the import script
+- [ ] `catalogue/` module skeleton
 
 **M1**
-- [ ] Phone OTP auth + JWT roles; service-token auth for voice
-- [ ] Farmer + listing internal endpoints; farmer context endpoint
-- [ ] Browse listings + farmer page endpoints (`/v1`)
-- [ ] Mandi prices table + seed/import + suggested price
+- [ ] Browse listings + farmer page endpoints
+- [ ] Mandi price import + suggested-price endpoint
 
 **M2**
-- [ ] Checkouts + orders, state machine with 409 on invalid transitions
-- [ ] pg-boss jobs: offer call, retry, reassign, reminders
-- [ ] Deliveries with `manual` provider; ops booking endpoints; collection points; weight confirmation
-- [ ] Append-only ledger; COD
+- [ ] Manual delivery booking + fee quote; collection points
+- [ ] Ops + field endpoints: verify farmer, photos, weight + grade at collection point
 
 **M3**
-- [ ] Wallet payment (sandbox); hold + release; payouts with ops confirmation
-- [ ] Disputes, ratings; `bykea` delivery provider
+- [ ] Ratings; Bykea delivery provider
+- [ ] Read endpoints for ops queues: payouts to send, disputes, handoffs
 
 **M4**
-- [ ] CNIC encryption review, signed URLs for recordings/photos, backups
-- [ ] Metrics queries for PRD success metrics; deploy the API
+- [ ] Metrics queries for PRD success metrics; pilot crop data; module tests

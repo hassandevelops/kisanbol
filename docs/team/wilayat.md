@@ -7,7 +7,7 @@ Branch: `wilayat/apps`. Read [CLAUDE.md](../../CLAUDE.md) first.
 - `apps/ops/` — React + Vite web app: ops panel (support, manual delivery booking, payouts, disputes, handoff queue) and mobile field-agent pages under `/field/*` (verify farmer, photos, weight + grade at collection point)
 
 ## Do not edit
-`apps/api/`, `packages/shared/` (Hassan), `apps/voice/` (Anjum). Need a new field or endpoint? Open an issue or a PR on `packages/shared` and tag Hassan.
+`apps/api/` (core: Hassan, modules: Anjum), `packages/shared/` and `apps/voice/` (Hassan). Need a new field or endpoint? Open an issue and tag its owner (see [CLAUDE.md](../../CLAUDE.md)).
 
 ## You consume
 - `/v1/*` on the API with JWT (roles `buyer`, `ops`, `field_agent`). Types come from `packages/shared`; until an endpoint lands, mock it from its schema.

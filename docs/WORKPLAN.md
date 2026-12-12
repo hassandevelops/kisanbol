@@ -2,30 +2,30 @@
 
 ## Split
 
-The work splits along the system's three natural seams, so each person owns a whole running piece and the only shared surface is the API contract.
+The work splits by risk. Hassan owns everything the app cannot run without (the core). Anjum owns backend features the app survives without (modules). Wilayat owns the screens, which hold no business logic. A mistake in Anjum's or Wilayat's area can break a feature, never the core flow: onboard → list → order → pay.
 
-| | Anjum | Hassan | Wilayat |
+| | Hassan | Anjum | Wilayat |
 | --- | --- | --- | --- |
-| Area | Core backend | Voice agent + integration lead | Buyer app + ops panel |
-| Code | `apps/api`, `packages/shared` | `apps/voice` | `apps/buyer`, `apps/ops` |
-| Branch | `anjum/backend` | `hassan/voice-agent` | `wilayat/apps` |
-| Also | DB, CI, deployment of the API | Runs the voice models locally on his machine; model benchmarks (STT, TTS, LLM, telephony), call cost tracking; merges PRs, owns root config and docs | UI in Urdu + English, field-agent pages |
-| Depends on | — | Anjum's `/internal/agent/*` endpoints | Anjum's `/v1/*` endpoints |
+| Area | Core (complex, sensitive) + lead | Backend modules (non-critical) | Buyer app + ops panel |
+| Code | `apps/voice`, `apps/api/prisma`, `apps/api/src/core`, `packages/shared` | `apps/api/src/modules` | `apps/buyer`, `apps/ops` |
+| Branch | `hassan/core` | `anjum/backend` | `wilayat/apps` |
+| What | Voice agent on local models; DB schema; auth; farmer identity + CNIC encryption; listings; orders + state machine + jobs; payments, ledger, payouts, disputes; agent endpoints; CI, deployment, merges PRs | Catalogue browse + farmer page endpoints; crops/grades seed; mandi prices + suggested price; ratings; delivery booking (manual + Bykea); collection points; ops + field endpoints (calling core services); metrics queries | Buyer screens; ops panel + field-agent pages; Urdu + English |
+| Depends on | — | Hassan's core services and schema | Hassan's and Anjum's `/v1/*` endpoints |
 
 Milestone-by-milestone tasks are in [TECH_SPEC.md §8](TECH_SPEC.md#8-milestones); each member's checklist is in `docs/team/<name>.md`.
 
-**Unblocking rule:** Anjum publishes the Zod schema for an endpoint in `packages/shared` *before* implementing it. Hassan and Wilayat build against the schema with a local mock until the real endpoint lands, so nobody waits.
+**Unblocking rule:** the endpoint's owner adds its Zod schema to `packages/shared` *before* implementing it (Anjum via a small PR that Hassan merges quickly). Consumers build against the schema with a local mock until the real endpoint lands, so nobody waits.
 
 ## Git workflow
 
 ```
-main ◀── PR ── anjum/backend
-     ◀── PR ── hassan/voice-agent
+main ◀── PR ── hassan/core
+     ◀── PR ── anjum/backend
      ◀── PR ── wilayat/apps
 ```
 
-- `main` always runs. Only Hassan merges into it, after review.
-- Each member works only on their branch. For a bigger task, branch off your own branch (`hassan/voice-agent-whatsapp`) and merge back into it.
+- `main` always runs. Only Hassan merges into it, after review. Hassan reviews every PR that touches money, auth or CNIC code extra carefully; for core PRs Hassan writes, Anjum reads along as a second pair of eyes.
+- Each member works only on their branch. For a bigger task, branch off your own branch (`hassan/core-payouts`) and merge back into it.
 - Open a PR to `main` at least once per milestone task; small PRs merge faster.
 - Daily: `git fetch origin && git merge origin/main` on your branch.
 - `.github/CODEOWNERS` makes GitHub request review from the owner of any file a PR touches.
@@ -35,7 +35,7 @@ main ◀── PR ── anjum/backend
 Hassan (once, on the main laptop):
 ```bash
 gh repo create kisanbol --private --source . --push   # or create on github.com and: git remote add origin <url>
-git push -u origin main anjum/backend hassan/voice-agent wilayat/apps
+git push -u origin main hassan/core anjum/backend wilayat/apps
 ```
 Then add Anjum and Wilayat as collaborators, put their GitHub usernames in `.github/CODEOWNERS`, and protect `main` (require a PR + 1 review).
 

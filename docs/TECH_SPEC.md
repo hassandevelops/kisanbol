@@ -38,16 +38,24 @@ One TypeScript monorepo (pnpm workspaces). One language across the team means ev
 ```
 kisanbol/
 ├── apps/
-│   ├── api/          Anjum    core backend, DB schema, jobs, payments, delivery
+│   ├── api/
+│   │   ├── prisma/          Hassan   DB schema + migrations
+│   │   ├── src/server.ts    Hassan   app wiring; registers modules as Fastify plugins
+│   │   ├── src/core/        Hassan   auth, farmers + CNIC, listings, orders + state machine, jobs,
+│   │   │                             checkout, payments, ledger, payouts, disputes, /internal/agent/*
+│   │   └── src/modules/     Anjum    catalogue browse, farmer page, crops/grades, mandi prices,
+│   │                                 ratings, delivery (manual, bykea), collection points, ops/field routes
 │   ├── voice/        Hassan   telephony, WhatsApp, local STT/LLM/TTS, agent, SMS, simulator
 │   ├── buyer/        Wilayat Expo buyer app (personal + business modes)
 │   └── ops/          Wilayat ops panel + field-agent pages
 ├── packages/
-│   └── shared/       Anjum    API contract (Zod), enums, units; changes need the consumer's review
+│   └── shared/       Hassan   API contract (Zod), enums, units; Anjum adds schemas for module endpoints by PR
 ├── docs/             Hassan   PRD, tech spec, work plan, team contexts
 ├── CLAUDE.md         Hassan   master project context
 └── package.json, pnpm-workspace.yaml, .github/   Hassan
 ```
+
+**Core/module rule.** Core is what onboard → list → order → pay cannot run without. Modules may import core service functions (e.g. `orders.markPickedUp(orderId, confirmedQtyG)`); core never imports a module. Only core changes order status or money; it validates every transition a module requests. Delivery booking is a module: ops books (manual or Bykea) and then asks core to move the order to `pickup_scheduled`, so a broken Bykea integration falls back to manual booking without touching orders.
 
 ## 4. Data model (Postgres, owned by `apps/api`)
 
@@ -119,12 +127,12 @@ All request/response shapes live in `packages/shared`. Nobody calls another memb
 
 ## 8. Milestones
 
-| Milestone | Done when | Anjum | Hassan | Wilayat |
+| Milestone | Done when | Hassan (core) | Anjum (modules) | Wilayat (screens) |
 | --- | --- | --- | --- | --- |
-| **M0 Setup** (week 1) | Everyone runs the repo locally; `packages/shared` v0 merged | Repo, Postgres, Prisma schema v0, shared contract v0, CI | Voice service skeleton, record 20+ real farmer-style test clips | Expo + Vite skeletons, design of key screens |
-| **M1 Walking skeleton** (weeks 2–4) | Simulated call onboards a farmer and lists tomatoes; the listing shows in the buyer app | Farmer/listing endpoints, mandi price seed, auth OTP | Simulator, STT/TTS/LLM benchmark + choice, onboarding + listing flows | Browse + farmer page in buyer app; ops login + farmer list |
-| **M2 Orders end to end** (weeks 5–7) | A buyer orders, the farmer accepts by voice, ops books manual delivery, COD, delivered | Checkout/orders, state machine, jobs, manual delivery, ledger | Outbound calls: order offer, reminders, weight/delivery notices, keypad | Cart/checkout/tracking; ops delivery booking; field weight/grade/photo pages |
-| **M3 Money, WhatsApp, disputes** (weeks 8–10) | Wallet payment, payout confirmed, dispute resolved, WhatsApp voice notes work | Wallet sandbox, payouts, disputes, Bykea provider | WhatsApp voice notes, SMS receipts, payout + dispute calls, handoff, call resume | Wallet pay, ratings/disputes, business mode, ops payouts/disputes/handoff queue |
-| **M4 Pilot hardening** (weeks 11–12) | 5 real farmers and 5 buyers complete orders | Encryption review, backups, metrics (PRD success metrics) | Real telephony number, tune on recorded calls, cost per call; move voice models off the laptop to an always-on GPU machine or server for the pilot | Urdu/English polish, Android build for buyers |
+| **M0 Setup** (week 1) | Everyone runs the repo locally; `packages/shared` v0 merged | Repo, CI, Docker Compose Postgres, Prisma schema v0, API skeleton with `core/` + `modules/`, shared contract v0; voice skeleton + local model serving; record 20+ test clips | Crops + grades seed for the pilot district; find a mandi price data source and write the import script; first module skeleton (catalogue) | Expo + Vite skeletons, design of key screens |
+| **M1 Walking skeleton** (weeks 2–4) | Simulated call onboards a farmer and lists tomatoes; the listing shows in the buyer app | Auth OTP + JWT + service token; farmer onboarding with CNIC encryption; listing endpoints; simulator, model benchmark, onboarding + listing voice flows | Browse + farmer page endpoints; mandi prices import + suggested-price endpoint | Browse + farmer page in buyer app; ops login + farmer list |
+| **M2 Orders end to end** (weeks 5–7) | A buyer orders, the farmer accepts by voice, ops books manual delivery, COD, delivered | Checkout, orders + state machine, pg-boss jobs, ledger, COD; outbound order calls, reminders, weight/delivery notices | Manual delivery booking, collection points, ops + field endpoints (verify farmer, photos, weight + grade) that call core | Cart/checkout/tracking; ops delivery booking; field weight/grade/photo pages |
+| **M3 Money, WhatsApp, disputes** (weeks 8–10) | Wallet payment, payout confirmed, dispute resolved, WhatsApp voice notes work | Wallet sandbox, payout hold/release, disputes + refunds; WhatsApp voice notes, SMS receipts, payout + dispute calls, handoff, call resume | Ratings; Bykea delivery provider; read endpoints for ops queues (payouts, disputes, handoffs) | Wallet pay, ratings/disputes, business mode, ops payouts/disputes/handoff queue |
+| **M4 Pilot hardening** (weeks 11–12) | 5 real farmers and 5 buyers complete orders | Security review (CNIC, recordings, auth), backups, deploy; real telephony number; move voice models to an always-on GPU machine or server; tune on recorded calls | Metrics queries for PRD success metrics; pilot crop data; module tests | Urdu/English polish, Android build for buyers |
 
 Pilot gates from the PRD still apply: no new district until farmer price uplift and buyer repeat rate are shown.

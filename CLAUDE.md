@@ -10,8 +10,8 @@ KisanBol is a voice-first farm-to-buyer marketplace for Pakistan. Farmers only t
 
 | Member | Branch | Owns (may edit) | Personal context |
 | --- | --- | --- | --- |
-| Hassan (lead, integrator) | `hassan/voice-agent` | `apps/voice/`, `docs/`, root config, `.github/` | [docs/team/hassan.md](docs/team/hassan.md) |
-| Anjum | `anjum/backend` | `apps/api/`, `packages/shared/` | [docs/team/anjum.md](docs/team/anjum.md) |
+| Hassan (lead, core) | `hassan/core` | `apps/voice/`, `apps/api/prisma/`, `apps/api/src/core/`, `apps/api/src/server.ts`, `packages/shared/`, `docs/`, root config, `.github/` | [docs/team/hassan.md](docs/team/hassan.md) |
+| Anjum | `anjum/backend` | `apps/api/src/modules/` | [docs/team/anjum.md](docs/team/anjum.md) |
 | Wilayat | `wilayat/apps` | `apps/buyer/`, `apps/ops/` | [docs/team/wilayat.md](docs/team/wilayat.md) |
 
 **Before doing anything, find out which member you are working for** (ask if unclear, or check `git branch --show-current`), then read that member's file in `docs/team/`. Only edit paths that member owns. If a change is needed in someone else's area, write it up as a note or issue for that member instead of editing their files.
@@ -21,8 +21,10 @@ KisanBol is a voice-first farm-to-buyer marketplace for Pakistan. Farmers only t
 1. Work on your own branch; never commit to `main` directly. Hassan merges PRs into `main`.
 2. Members talk to each other's code only over HTTP, using the schemas in `packages/shared`. Never import from another app.
 3. Changing `packages/shared` (the contract) needs a PR that the consuming member reviews. Add fields; don't rename or remove without agreement.
-4. Only `apps/api` writes to the database and changes order status. Voice and apps request changes through endpoints.
-5. Pull `main` into your branch at least daily: `git fetch && git merge origin/main`.
+4. Only `apps/api` writes to the database. Voice and apps request changes through endpoints.
+5. **Core vs modules:** `apps/api/src/core/` (Hassan) holds everything the app cannot run without: auth, farmer identity + CNIC, listings, orders and their status, payments, ledger, payouts, disputes, jobs, the voice agent endpoints. `apps/api/src/modules/` (Anjum) holds features the app survives without. Modules may call core service functions; core never imports a module. Only core changes order status or money. A broken module must leave onboarding, listing, ordering and payment working.
+6. Callers of a module endpoint (voice agent, apps) handle its failure gracefully, e.g. no mandi price → the farmer names his own price.
+7. Pull `main` into your branch at least daily: `git fetch && git merge origin/main`.
 
 ## Invariants (all code)
 
