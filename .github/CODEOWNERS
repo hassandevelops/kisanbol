@@ -1,0 +1,7 @@
+# Replace the placeholders with real GitHub usernames.
+*                 @HASSAN_GITHUB
+/apps/api/        @HASSAN_GITHUB
+/packages/shared/ @HASSAN_GITHUB @ANJUM_GITHUB @WILAYAT_GITHUB
+/apps/voice/      @ANJUM_GITHUB
+/apps/buyer/      @WILAYAT_GITHUB
+/apps/ops/        @WILAYAT_GITHUB
