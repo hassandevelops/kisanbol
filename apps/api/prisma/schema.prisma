@@ -1,0 +1,161 @@
+// Owned by Hassan (core). Module tables are added by PR.
+// Money: integer paisa. Weight: integer grams. CNIC: encrypted + HMAC hash, never plain.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Language {
+  ur
+  pa
+  skr
+  sd
+  ps
+}
+
+enum FarmerStatus {
+  pending_verification
+  verified
+  suspended
+}
+
+enum WalletProvider {
+  jazzcash
+  easypaisa
+}
+
+enum ListingStatus {
+  live
+  sold_out
+  expired
+  withdrawn
+}
+
+enum CallChannel {
+  phone
+  whatsapp
+  simulator
+}
+
+enum CallDirection {
+  inbound
+  outbound
+}
+
+enum BuyerMode {
+  personal
+  business
+}
+
+model Farmer {
+  id             String         @id @default(cuid())
+  phone          String         @unique // E.164
+  name           String
+  language       Language
+  village        String
+  tehsil         String
+  district       String
+  cnicEnc        Bytes          @map("cnic_enc")
+  cnicHash       String         @unique @map("cnic_hash")
+  landAcres      Decimal?       @map("land_acres") @db.Decimal(10, 2)
+  walletProvider WalletProvider @map("wallet_provider")
+  walletNumber   String         @map("wallet_number") // E.164
+  status         FarmerStatus   @default(pending_verification)
+  sourceCallId   String         @map("source_call_id")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  sourceCall Call         @relation("FarmerSource", fields: [sourceCallId], references: [id])
+  crops      FarmerCrop[]
+  listings   Listing[]
+  calls      Call[]       @relation("FarmerCalls")
+
+  @@map("farmers")
+}
+
+model Crop {
+  id     String @id // stable slug, e.g. "tomato"
+  nameEn String @map("name_en")
+  nameUr String @map("name_ur")
+  grades Json // [{ code: "A", descriptions: { ur: "...", pa: "..." } }]
+
+  farmers  FarmerCrop[]
+  listings Listing[]
+
+  @@map("crops")
+}
+
+model FarmerCrop {
+  farmerId String @map("farmer_id")
+  cropId   String @map("crop_id")
+
+  farmer Farmer @relation(fields: [farmerId], references: [id])
+  crop   Crop   @relation(fields: [cropId], references: [id])
+
+  @@id([farmerId, cropId])
+  @@map("farmer_crops")
+}
+
+model Listing {
+  id              String        @id @default(cuid())
+  farmerId        String        @map("farmer_id")
+  cropId          String        @map("crop_id")
+  grade           String
+  qtyG            Int           @map("qty_g")
+  qtyAvailableG   Int           @map("qty_available_g")
+  pricePerKgPaisa Int           @map("price_per_kg_paisa")
+  readyFrom       DateTime      @map("ready_from") @db.Date
+  availableUntil  DateTime      @map("available_until") @db.Date
+  status          ListingStatus @default(live)
+  sourceCallId    String        @map("source_call_id")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  farmer     Farmer @relation(fields: [farmerId], references: [id])
+  crop       Crop   @relation(fields: [cropId], references: [id])
+  sourceCall Call   @relation("ListingSource", fields: [sourceCallId], references: [id])
+
+  @@index([cropId, status])
+  @@index([farmerId])
+  @@map("listings")
+}
+
+model Buyer {
+  id           String    @id @default(cuid())
+  phone        String    @unique // E.164
+  name         String
+  mode         BuyerMode @default(personal)
+  businessName String?   @map("business_name")
+  ntn          String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("buyers")
+}
+
+model Call {
+  id            String        @id @default(cuid())
+  farmerId      String?       @map("farmer_id") // null until onboarding creates the farmer
+  callerPhone   String        @map("caller_phone") // E.164
+  channel       CallChannel
+  direction     CallDirection
+  recordingKey  String?       @map("recording_key")
+  transcript    String?
+  intentSummary String?       @map("intent_summary")
+  outcome       String?
+  costMicros    BigInt        @default(0) @map("cost_micros")
+  handedOff     Boolean       @default(false) @map("handed_off")
+  startedAt     DateTime      @default(now()) @map("started_at")
+  endedAt       DateTime?     @map("ended_at")
+
+  farmer          Farmer?   @relation("FarmerCalls", fields: [farmerId], references: [id])
+  createdFarmers  Farmer[]  @relation("FarmerSource")
+  createdListings Listing[] @relation("ListingSource")
+
+  @@index([farmerId])
+  @@map("calls")
+}
