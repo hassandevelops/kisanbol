@@ -255,13 +255,21 @@ Useful script once the wiring lands: `"test:modules": "vitest run src/modules"`.
 
 ## 8. Vercel deployment (trial, root files uncommitted)
 
-A trial deployment of the API is live at
-<https://kisanbol-api.vercel.app> (`GET /health`, `/v1/crops`,
-`/v1/collection-points` respond). It proved the plumbing; it is **not yet the
-project's deployment story**, because the three files below live at the repo
-root, which Hassan owns, and because no database is provisioned.
+Three trial deployments are live:
 
-What the trial does:
+| Host | What | Source |
+| --- | --- | --- |
+| <https://kisanbol-api.vercel.app> | API; `/health`, `/v1/crops`, `/v1/collection-points` answer | this branch |
+| <https://kisanbol-buyer.vercel.app> | buyer app, Expo web export | `wilayat/apps` (M0, demo fixtures) |
+| <https://kisanbol-ops.vercel.app> | ops dashboard, Vite | `wilayat/apps` (M0, demo fixtures) |
+
+The two apps use `src/demo.ts` fixtures and do **not** call the API yet, so the
+deployment shows the product shape, not live data.
+
+This is **not yet the project's deployment story**: the files below live at the
+repo root, which Hassan owns, and no database is provisioned.
+
+What the API trial does:
 
 1. `deploy/vercel-entry.ts` imports `loadConfig()` and `buildServer()` from
    `apps/api/src`, readies Fastify once per warm instance, and hands the raw
@@ -275,10 +283,15 @@ What the trial does:
 3. Bundling CJS dependencies into an ESM bundle needs a real `require`, hence
    the banner
    `import { createRequire } from "node:module"; const require = createRequire(import.meta.url);`.
-4. `vercel.json` only sets `installCommand` and one rewrite, `/(.*)` →
-   `/api/index`. A `buildCommand` makes Vercel skip the `api/` function step,
-   and writing the function after the build does not work, so the bundle must
-   exist **before** `vercel deploy`.
+4. A `buildCommand` makes Vercel skip the `api/` function step, and writing the
+   function after the build does not work, so the bundle must exist **before**
+   `vercel deploy`.
+5. `vercel.json` sets `outputDirectory: "public"` and scopes rewrites to
+   `/health`, `/v1/*` and `/internal/*`. The catch-all rewrite used first made
+   Vercel serve the **whole repository** as static files — `/apps/api/src/config.ts`
+   and `packages/shared/src/index.ts` were downloadable. With `public/` as the
+   output directory, everything outside it 404s and `/` serves
+   `public/index.html` (a status page). Keep the rewrite list narrow.
 
 Reproducible build (once the root files are owned):
 
