@@ -1,6 +1,19 @@
 {
   "name": "kisanbol",
   "private": true,
-  "packageManager": "pnpm@9.15.0",
-  "engines": { "node": ">=22" }
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:up": "podman compose up -d db || docker compose up -d db",
+    "dev:api": "pnpm --filter @kisanbol/api dev",
+    "dev:voice": "pnpm --filter @kisanbol/voice dev"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
 }

@@ -1,0 +1,25 @@
+{
+  "name": "@kisanbol/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@kisanbol/shared": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "fastify": "^5.6.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1",
+    "tsx": "^4.20.0"
+  }
+}
