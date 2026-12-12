@@ -10,8 +10,8 @@ KisanBol is a voice-first farm-to-buyer marketplace for Pakistan. Farmers only t
 
 | Member | Branch | Owns (may edit) | Personal context |
 | --- | --- | --- | --- |
-| Hassan (lead, integrator) | `hassan/backend` | `apps/api/`, `packages/shared/`, `docs/`, root config, `.github/` | [docs/team/hassan.md](docs/team/hassan.md) |
-| Anjum | `anjum/voice-agent` | `apps/voice/` | [docs/team/anjum.md](docs/team/anjum.md) |
+| Hassan (lead, integrator) | `hassan/voice-agent` | `apps/voice/`, `docs/`, root config, `.github/` | [docs/team/hassan.md](docs/team/hassan.md) |
+| Anjum | `anjum/backend` | `apps/api/`, `packages/shared/` | [docs/team/anjum.md](docs/team/anjum.md) |
 | Wilayat | `wilayat/apps` | `apps/buyer/`, `apps/ops/` | [docs/team/wilayat.md](docs/team/wilayat.md) |
 
 **Before doing anything, find out which member you are working for** (ask if unclear, or check `git branch --show-current`), then read that member's file in `docs/team/`. Only edit paths that member owns. If a change is needed in someone else's area, write it up as a note or issue for that member instead of editing their files.
@@ -35,4 +35,4 @@ KisanBol is a voice-first farm-to-buyer marketplace for Pakistan. Farmers only t
 
 ## Stack in one line
 
-TypeScript everywhere, pnpm workspaces. API: Fastify + Prisma + Postgres + pg-boss. Voice: Fastify + ws + Anthropic SDK (`claude-opus-5-5`). Buyer: Expo. Ops: React + Vite. Contract: Zod in `packages/shared`.
+TypeScript everywhere, pnpm workspaces. API: Fastify + Prisma + Postgres + pg-boss. Voice: Fastify + ws, running on Hassan's machine; speech and LLM models run locally there (Claude as the benchmark/fallback). Buyer: Expo. Ops: React + Vite. Contract: Zod in `packages/shared`.

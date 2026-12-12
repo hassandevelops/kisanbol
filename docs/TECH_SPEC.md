@@ -21,9 +21,9 @@ One TypeScript monorepo (pnpm workspaces). One language across the team means ev
 | --- | --- |
 | Backend API | Node 22, Fastify, Zod validation, Prisma ORM, PostgreSQL 16 |
 | Background jobs | pg-boss (job queue inside Postgres: order timeouts, call retries, payout holds). No Redis |
-| Voice service | Node 22, Fastify + `ws`. Claude via `@anthropic-ai/sdk` (Messages API with a tool loop we host, streamed) |
-| LLM | `claude-opus-5-5` at `effort: "low"`, streaming. Benchmark `claude-haiku-5-5` against it on recorded calls in M1 and pick by the 1.5 s first-audio budget and call success rate |
-| Speech-to-text / text-to-speech | Benchmark in M1 on real recorded Urdu + Punjabi/Saraiki speech: candidates include OpenAI transcription, Google Chirp, ElevenLabs Scribe for STT; Google / Azure (ur-PK) / ElevenLabs voices for TTS. Pick one STT and one TTS |
+| Voice service | Node 22, Fastify + `ws`. Runs on Hassan's machine, next to the locally hosted models |
+| LLM | Locally hosted open-weight model on Hassan's machine (served by e.g. Ollama or llama.cpp), streamed, with tool calling. In M1 benchmark it against Claude (`claude-opus-5-5` at low effort) on recorded calls; pick by the 1.5 s first-audio budget and call success rate. Claude stays the fallback if the local model can't handle Urdu/Punjabi or tool calls reliably |
+| Speech-to-text / text-to-speech | Benchmark in M1 on real recorded Urdu + Punjabi/Saraiki speech. Local first: Whisper (faster-whisper / whisper.cpp) for STT, a local Urdu-capable TTS (e.g. Meta MMS-TTS) for speech. Cloud comparison: Google / Azure (ur-PK) / ElevenLabs. Pick one STT and one TTS |
 | WhatsApp | WhatsApp Business Cloud API (webhook for voice notes and photos) |
 | SMS | Twilio SMS for development; local SMS gateway for the pilot |
 | Buyer app | Expo (React Native), Android first, iOS from the same code |
@@ -38,14 +38,14 @@ One TypeScript monorepo (pnpm workspaces). One language across the team means ev
 ```
 kisanbol/
 ├── apps/
-│   ├── api/          Hassan     core backend, DB schema, jobs, payments, delivery
-│   ├── voice/        Anjum    telephony, WhatsApp, STT, LLM agent, TTS, SMS, simulator
+│   ├── api/          Anjum    core backend, DB schema, jobs, payments, delivery
+│   ├── voice/        Hassan   telephony, WhatsApp, local STT/LLM/TTS, agent, SMS, simulator
 │   ├── buyer/        Wilayat Expo buyer app (personal + business modes)
 │   └── ops/          Wilayat ops panel + field-agent pages
 ├── packages/
-│   └── shared/       Hassan     API contract (Zod), enums, units; changes need the consumer's review
-├── docs/             Hassan     PRD, tech spec, work plan, team contexts
-├── CLAUDE.md         Hassan     master project context
+│   └── shared/       Anjum    API contract (Zod), enums, units; changes need the consumer's review
+├── docs/             Hassan   PRD, tech spec, work plan, team contexts
+├── CLAUDE.md         Hassan   master project context
 └── package.json, pnpm-workspace.yaml, .github/   Hassan
 ```
 
@@ -109,7 +109,7 @@ All request/response shapes live in `packages/shared`. Nobody calls another memb
 
 ## 7. Voice agent design (owned by `apps/voice`)
 
-- Pipeline per turn: audio in → streaming STT → Claude (streamed, tools above, farmer context injected at call start) → TTS streamed back. Target first audio ≤ 1.5 s: start TTS on the first sentence, keep the system prompt + tool list stable so it is prompt-cached.
+- Pipeline per turn: audio in → streaming STT → LLM (streamed, tools above, farmer context injected at call start) → TTS streamed back. Target first audio ≤ 1.5 s: start TTS on the first sentence, keep the system prompt + tool list stable so it can be cached.
 - Every number (qty, price, CNIC, wallet) is read back and confirmed before the tool call that saves it. Enforced in code: save tools require a `confirmed: true` field the agent sets only after a yes.
 - Keypad (DTMF) 1/2 and digits accepted wherever yes/no or a number is asked.
 - Two failed understandings in a row, or a request for a person → handoff: call record flagged, appears in the ops panel queue.
@@ -119,12 +119,12 @@ All request/response shapes live in `packages/shared`. Nobody calls another memb
 
 ## 8. Milestones
 
-| Milestone | Done when | Hassan | Anjum | Wilayat |
+| Milestone | Done when | Anjum | Hassan | Wilayat |
 | --- | --- | --- | --- | --- |
 | **M0 Setup** (week 1) | Everyone runs the repo locally; `packages/shared` v0 merged | Repo, Postgres, Prisma schema v0, shared contract v0, CI | Voice service skeleton, record 20+ real farmer-style test clips | Expo + Vite skeletons, design of key screens |
 | **M1 Walking skeleton** (weeks 2–4) | Simulated call onboards a farmer and lists tomatoes; the listing shows in the buyer app | Farmer/listing endpoints, mandi price seed, auth OTP | Simulator, STT/TTS/LLM benchmark + choice, onboarding + listing flows | Browse + farmer page in buyer app; ops login + farmer list |
 | **M2 Orders end to end** (weeks 5–7) | A buyer orders, the farmer accepts by voice, ops books manual delivery, COD, delivered | Checkout/orders, state machine, jobs, manual delivery, ledger | Outbound calls: order offer, reminders, weight/delivery notices, keypad | Cart/checkout/tracking; ops delivery booking; field weight/grade/photo pages |
 | **M3 Money, WhatsApp, disputes** (weeks 8–10) | Wallet payment, payout confirmed, dispute resolved, WhatsApp voice notes work | Wallet sandbox, payouts, disputes, Bykea provider | WhatsApp voice notes, SMS receipts, payout + dispute calls, handoff, call resume | Wallet pay, ratings/disputes, business mode, ops payouts/disputes/handoff queue |
-| **M4 Pilot hardening** (weeks 11–12) | 5 real farmers and 5 buyers complete orders | Encryption review, backups, metrics (PRD success metrics) | Real telephony number, tune on recorded calls, cost per call | Urdu/English polish, Android build for buyers |
+| **M4 Pilot hardening** (weeks 11–12) | 5 real farmers and 5 buyers complete orders | Encryption review, backups, metrics (PRD success metrics) | Real telephony number, tune on recorded calls, cost per call; move voice models off the laptop to an always-on GPU machine or server for the pilot | Urdu/English polish, Android build for buyers |
 
 Pilot gates from the PRD still apply: no new district until farmer price uplift and buyer repeat rate are shown.

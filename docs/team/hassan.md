@@ -1,47 +1,56 @@
-# Hassan: core backend + integration lead
+# Hassan: voice agent + integration lead
 
-Branch: `hassan/backend`. Read [CLAUDE.md](../../CLAUDE.md) first.
+Branch: `hassan/voice-agent`. Read [CLAUDE.md](../../CLAUDE.md) first.
 
 ## You own
-- `apps/api/` — Fastify API, Prisma schema + migrations, pg-boss jobs, payments, delivery providers
-- `packages/shared/` — the API contract (Zod schemas, enums, unit helpers)
-- `docs/`, root `package.json`, `pnpm-workspace.yaml`, `.github/`, CI, deployment
+- `apps/voice/` — telephony, browser call simulator, WhatsApp webhook, local STT, the dialogue agent (local LLM), local TTS, SMS, call recording upload
+- `docs/`, root `package.json`, `pnpm-workspace.yaml`, `.github/`
+- Merging PRs into `main` and keeping `main` running
 
 ## Do not edit
-`apps/voice/` (Anjum), `apps/buyer/` and `apps/ops/` (Wilayat). Open an issue for them instead.
+`apps/api/`, `packages/shared/` (Anjum), `apps/buyer/`, `apps/ops/` (Wilayat). Need a new field or endpoint? Open an issue or a PR on `packages/shared` and tag Anjum.
+
+## Runs on this machine
+The voice service and its models (STT, LLM, TTS) run locally on your laptop during development. Anjum and Wilayat don't need the models: they test against your simulator or a mock of `POST /outbound/calls`. Before the pilot, move the models to an always-on GPU machine or server, since calls stop when the laptop is off.
+
+## You consume
+- `/internal/agent/*` on the API with the service token. These endpoints are the LLM's tools ([TECH_SPEC §6](../TECH_SPEC.md#6-service-boundaries-the-contract-between-members)). Until one lands, mock it from its Zod schema.
 
 ## You provide
-- `/internal/agent/*` for the voice service ([TECH_SPEC §6](../TECH_SPEC.md#6-service-boundaries-the-contract-between-members))
-- `/v1/*` for the buyer app, ops panel and field pages
-- Calls to the voice service's `POST /outbound/calls` from jobs
-- The schema in `packages/shared` for each endpoint **before** you implement it
+- `POST /outbound/calls` — the API asks you to call a farmer (order offer, reminder, weight confirmed, delivered, payout sent, dispute result)
+
+## Rules specific to the agent
+- Never write to the database; all saves go through the API.
+- Read back every number before the save tool; save tools need `confirmed: true`.
+- Convert maunds to grams and rupees to paisa before calling the API.
+- Two misunderstandings in a row or "I want a person" → handoff.
+- Never log CNIC or wallet numbers; transcripts go to the API's `calls` record, not app logs.
+- Track cost per call (compute time for local models; tokens, STT/TTS seconds and telephony minutes for cloud services).
 
 ## Checklist
 **M0**
-- [ ] pnpm workspace, TypeScript base config, lint, CI (typecheck + test on PR)
-- [ ] Docker Compose Postgres; Prisma schema v0 (farmers, crops, listings, buyers, calls)
-- [ ] `packages/shared` v0: enums, money/weight helpers, farmer + listing schemas
-- [ ] `.env.example`, seed script (crops + grades for pilot district)
+- [ ] `apps/voice` Fastify + ws skeleton, `.env.example`
+- [ ] Set up local model serving on this machine (LLM server + Whisper + TTS)
+- [ ] Record 20+ test clips (Urdu + one regional language, mixed speech, noisy background)
 
 **M1**
-- [ ] Phone OTP auth + JWT roles; service-token auth for voice
-- [ ] Farmer + listing internal endpoints; farmer context endpoint
-- [ ] Browse listings + farmer page endpoints (`/v1`)
-- [ ] Mandi prices table + seed/import + suggested price
+- [ ] Browser call simulator (mic → WebSocket → pipeline → audio back)
+- [ ] Benchmark local STT, TTS and LLM against cloud options (Claude for the LLM) on the clips: accuracy, tool-call reliability, first-audio latency; write results in `apps/voice/BENCHMARK.md`; pick
+- [ ] Onboarding flow (language, consent, name, location, CNIC digit by digit, crops, wallet, summary)
+- [ ] Listing flow (qty in kg/maund, grade, dates, mandi price suggestion, read-back)
 
 **M2**
-- [ ] Checkouts + orders, state machine with 409 on invalid transitions
-- [ ] pg-boss jobs: offer call, retry, reassign, reminders
-- [ ] Deliveries with `manual` provider; ops booking endpoints; collection points; weight confirmation
-- [ ] Append-only ledger; COD
+- [ ] `POST /outbound/calls`; order offer with yes/no + keypad 1/2
+- [ ] Pickup reminder, confirmed weight, delivered notices
 
 **M3**
-- [ ] Wallet payment (sandbox); hold + release; payouts with ops confirmation
-- [ ] Disputes, ratings; `bykea` delivery provider
+- [ ] WhatsApp voice notes in/out, photos forwarded to API
+- [ ] SMS receipts; payout + "where is my money?"; dispute result call
+- [ ] Human handoff; resume a dropped call
 
 **M4**
-- [ ] CNIC encryption review, signed URLs for recordings/photos, backups
-- [ ] Metrics queries for PRD success metrics; deploy
+- [ ] Real telephony number (Twilio test number, then Pakistani short number)
+- [ ] Move models to an always-on host; tune prompts on recorded pilot calls; latency ≤ 1.5 s first audio; cost per call report
 
-## Merging duty
-Review and merge Anjum's and Wilayat's PRs into `main`; keep `main` running.
+## Lead duties
+Review and merge Anjum's and Wilayat's PRs into `main`; run the Monday sync; keep docs current.

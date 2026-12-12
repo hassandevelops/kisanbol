@@ -1,47 +1,43 @@
-# Anjum: voice agent
+# Anjum: core backend
 
-Branch: `anjum/voice-agent`. Read [CLAUDE.md](../../CLAUDE.md) first.
+Branch: `anjum/backend`. Read [CLAUDE.md](../../CLAUDE.md) first.
 
 ## You own
-- `apps/voice/` — telephony, browser call simulator, WhatsApp webhook, STT, the Claude dialogue agent, TTS, SMS, call recording upload
+- `apps/api/` — Fastify API, Prisma schema + migrations, pg-boss jobs, payments, delivery providers, API deployment
+- `packages/shared/` — the API contract (Zod schemas, enums, unit helpers)
 
 ## Do not edit
-`apps/api/`, `packages/shared/` (Hassan), `apps/buyer/`, `apps/ops/` (Wilayat). Need a new field or endpoint? Open an issue or a PR on `packages/shared` and tag Hassan.
-
-## You consume
-- `/internal/agent/*` on the API with the service token. These endpoints are the LLM's tools ([TECH_SPEC §6](../TECH_SPEC.md#6-service-boundaries-the-contract-between-members)). Until one lands, mock it from its Zod schema.
+`apps/voice/`, `docs/`, root config, `.github/` (Hassan), `apps/buyer/` and `apps/ops/` (Wilayat). Open an issue for them instead.
 
 ## You provide
-- `POST /outbound/calls` — the API asks you to call a farmer (order offer, reminder, weight confirmed, delivered, payout sent, dispute result)
-
-## Rules specific to the agent
-- Never write to the database; all saves go through the API.
-- Read back every number before the save tool; save tools need `confirmed: true`.
-- Convert maunds to grams and rupees to paisa before calling the API.
-- Two misunderstandings in a row or "I want a person" → handoff.
-- Never log CNIC or wallet numbers; transcripts go to the API's `calls` record, not app logs.
-- Track cost per call (LLM tokens, STT/TTS seconds, telephony minutes).
+- `/internal/agent/*` for the voice service ([TECH_SPEC §6](../TECH_SPEC.md#6-service-boundaries-the-contract-between-members))
+- `/v1/*` for the buyer app, ops panel and field pages
+- Calls to the voice service's `POST /outbound/calls` from jobs (mock it locally; the real voice service runs on Hassan's machine)
+- The schema in `packages/shared` for each endpoint **before** you implement it, so Hassan and Wilayat can build against it
 
 ## Checklist
 **M0**
-- [ ] `apps/voice` Fastify + ws skeleton, `.env.example`
-- [ ] Record 20+ test clips (Urdu + one regional language, mixed speech, noisy background)
+- [ ] TypeScript base config for the API, lint, CI job (typecheck + test on PR)
+- [ ] Docker Compose Postgres; Prisma schema v0 (farmers, crops, listings, buyers, calls)
+- [ ] `packages/shared` v0: enums, money/weight helpers, farmer + listing schemas
+- [ ] `apps/api/.env.example`, seed script (crops + grades for pilot district)
 
 **M1**
-- [ ] Browser call simulator (mic → WebSocket → pipeline → audio back)
-- [ ] Benchmark STT, TTS and `claude-opus-5-5` (low effort) vs `claude-haiku-5-5` on the clips; write results in `apps/voice/BENCHMARK.md`; pick vendors
-- [ ] Onboarding flow (language, consent, name, location, CNIC digit by digit, crops, wallet, summary)
-- [ ] Listing flow (qty in kg/maund, grade, dates, mandi price suggestion, read-back)
+- [ ] Phone OTP auth + JWT roles; service-token auth for voice
+- [ ] Farmer + listing internal endpoints; farmer context endpoint
+- [ ] Browse listings + farmer page endpoints (`/v1`)
+- [ ] Mandi prices table + seed/import + suggested price
 
 **M2**
-- [ ] `POST /outbound/calls`; order offer with yes/no + keypad 1/2
-- [ ] Pickup reminder, confirmed weight, delivered notices
+- [ ] Checkouts + orders, state machine with 409 on invalid transitions
+- [ ] pg-boss jobs: offer call, retry, reassign, reminders
+- [ ] Deliveries with `manual` provider; ops booking endpoints; collection points; weight confirmation
+- [ ] Append-only ledger; COD
 
 **M3**
-- [ ] WhatsApp voice notes in/out, photos forwarded to API
-- [ ] SMS receipts; payout + "where is my money?"; dispute result call
-- [ ] Human handoff; resume a dropped call
+- [ ] Wallet payment (sandbox); hold + release; payouts with ops confirmation
+- [ ] Disputes, ratings; `bykea` delivery provider
 
 **M4**
-- [ ] Real telephony number (Twilio test number, then Pakistani short number)
-- [ ] Tune prompts on recorded pilot calls; latency ≤ 1.5 s first audio; cost per call report
+- [ ] CNIC encryption review, signed URLs for recordings/photos, backups
+- [ ] Metrics queries for PRD success metrics; deploy the API
