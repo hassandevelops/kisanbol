@@ -253,7 +253,57 @@ API (`moduleResolution: "Bundler"`). Nothing here needs a tsconfig change.
 
 Useful script once the wiring lands: `"test:modules": "vitest run src/modules"`.
 
-## 8. Open questions
+## 8. Vercel deployment (trial, root files uncommitted)
+
+A trial deployment of the API is live at
+<https://kisanbol-api.vercel.app> (`GET /health`, `/v1/crops`,
+`/v1/collection-points` respond). It proved the plumbing; it is **not yet the
+project's deployment story**, because the three files below live at the repo
+root, which Hassan owns, and because no database is provisioned.
+
+What the trial does:
+
+1. `deploy/vercel-entry.ts` imports `loadConfig()` and `buildServer()` from
+   `apps/api/src`, readies Fastify once per warm instance, and hands the raw
+   `http.Server` each request (Vercel has no long-lived listener, so
+   `main.ts` is not used).
+2. The server is bundled to one self-contained file, `api/index.js`, with
+   esbuild (`--bundle --platform=node --target=node22 --format=esm`). Bare
+   imports must be bundled: Vercel does not trace dependencies through pnpm's
+   symlinked `node_modules` for a pre-built function, so leaving `fastify`
+   external produced `ERR_MODULE_NOT_FOUND`.
+3. Bundling CJS dependencies into an ESM bundle needs a real `require`, hence
+   the banner
+   `import { createRequire } from "node:module"; const require = createRequire(import.meta.url);`.
+4. `vercel.json` only sets `installCommand` and one rewrite, `/(.*)` →
+   `/api/index`. A `buildCommand` makes Vercel skip the `api/` function step,
+   and writing the function after the build does not work, so the bundle must
+   exist **before** `vercel deploy`.
+
+Reproducible build (once the root files are owned):
+
+```bash
+npm i --no-save --prefix .vercel-deps fastify@5 zod@4   # or reuse the workspace
+NODE_PATH=.vercel-deps/node_modules npx esbuild deploy/vercel-entry.ts \
+  --bundle --platform=node --target=node22 --format=esm --outfile=api/index.js
+```
+
+Open items for core before this is production-ready:
+
+1. **A database.** Production `DATABASE_URL` is a placeholder; only the two
+   seed-backed modules answer. A managed Postgres (Neon/Vercel Postgres) plus
+   `prisma migrate deploy` is needed before catalogue, delivery or field work.
+2. **A real build.** Bundling `api/index.js` by hand is not a build pipeline.
+   Adding esbuild to `apps/api` and a `build:vercel` script, or moving to a
+   Node server host (Fly/Railway/VPS) keeps the bundling decision out of
+   `api/`.
+3. **Secrets.** `CNIC_ENC_KEY`, `CNIC_HASH_KEY` and `SERVICE_TOKEN` were
+   generated for the trial and stored as Vercel project env vars; rotate them
+   before pilot data touches the deployment.
+4. **The voice service cannot run on Vercel** (long-lived `ws` server, local
+   speech models). It needs its own host.
+
+## 9. Open questions
 
 1. Pilot district and final crop list (seed is a one-file swap).
 2. AMIS/PITB machine-readable feed and permission to keep price history.
@@ -263,7 +313,7 @@ Useful script once the wiring lands: `"test:modules": "vitest run src/modules"`.
 5. Who runs the collection points (seed names are placeholders), and whether
    check-in weights are final or provisional until the buyer receives the crate.
 
-## 9. Not done yet (by milestone)
+## 10. Not done yet (by milestone)
 
 - M2 module side: done — delivery quote/booking with manual fallback,
   collection points, field check-in with weight and photo rules, farmer
