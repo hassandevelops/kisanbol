@@ -19,7 +19,7 @@ test('rupees and paisa convert without float drift', () => {
   assert.equal(rupeesToPaisa(43.55), 4355);
   assert.equal(rupeesToPaisa(0.1 + 0.2), 30);
   assert.equal(paisaToRupees(4355), 43.55);
-  assert.throws(() => rupeesToPaisa(Number.NaN), TypeError);
+  assert.throws(() => rupeesToPaisa(Number.NaN), RangeError);
 });
 
 test('maunds convert to grams at 1 maund = 40 kg', () => {

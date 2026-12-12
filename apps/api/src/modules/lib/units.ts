@@ -1,17 +1,26 @@
 /**
  * Unit helpers shared by modules.
  *
- * Invariants (see CLAUDE.md): money is integer paisa (Rs 1 = 100 paisa) and
- * weight is integer grams. Convert at the edge; never store or compare floats.
+ * Invariants (CLAUDE.md): money is integer paisa (Rs 1 = 100 paisa) and weight
+ * is integer grams. Convert at the edge; never store or compare floats.
  *
- * These helpers belong in `packages/shared` (Hassan owns it). Until they land
- * there, modules import them from here so the conversion maths lives once.
+ * The base conversions come from `@kisanbol/shared` so the apps, API and
+ * modules cannot drift. Only the mandi-specific conversions and rounding live
+ * here, because the API does not need them.
  */
+import {
+  GRAMS_PER_KG,
+  GRAMS_PER_MAUND,
+  PAISA_PER_RUPEE,
+  maundsToGrams,
+  rupeesToPaisa,
+} from '@kisanbol/shared';
 
-export const PAISA_PER_RUPEE = 100;
-export const GRAMS_PER_KG = 1_000;
-export const KG_PER_MAUND = 40;
-export const GRAMS_PER_MAUND = KG_PER_MAUND * GRAMS_PER_KG;
+export { GRAMS_PER_KG, GRAMS_PER_MAUND, PAISA_PER_RUPEE, rupeesToPaisa };
+export const KG_PER_MAUND = GRAMS_PER_MAUND / GRAMS_PER_KG;
+
+/** Local name kept for the mandi importer's callers. */
+export const maundToGrams = maundsToGrams;
 
 function assertFiniteNumber(value: number, label: string): void {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -25,23 +34,10 @@ function assertInteger(value: number, label: string): void {
   }
 }
 
-/** Rs 43.55 -> 4355 paisa. Rounds to the nearest paisa. */
-export function rupeesToPaisa(rupees: number): number {
-  assertFiniteNumber(rupees, 'rupees');
-  return Math.round(rupees * PAISA_PER_RUPEE);
-}
-
 /** 4355 paisa -> 43.55 rupees. For display only; do not do maths on this. */
 export function paisaToRupees(paisa: number): number {
   assertInteger(paisa, 'paisa');
   return paisa / PAISA_PER_RUPEE;
-}
-
-/** 1.5 maunds -> 60000 g. */
-export function maundToGrams(maunds: number): number {
-  assertFiniteNumber(maunds, 'maunds');
-  if (maunds < 0) throw new RangeError('maunds must not be negative');
-  return Math.round(maunds * GRAMS_PER_MAUND);
 }
 
 /** 60000 g -> 1.5 maunds, to three decimal places. For speech only. */

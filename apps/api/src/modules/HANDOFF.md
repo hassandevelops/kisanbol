@@ -19,9 +19,9 @@ renames an existing field.
 | `field/schema.ts` | `FieldAssignment`, `FieldCheck`, `PhotoUpload` | ops/field app |
 | `collection-points/schema.ts` | `CollectionPoint`, `CollectionPointList` | buyer app, ops |
 
-`lib/units.ts` duplicates `packages/shared/src/units.ts` on purpose: the module
-tests must run without a workspace install. Replace the local file with
-re-exports when it is convenient — no behaviour changes.
+`lib/units.ts` imports the base conversions (`rupeesToPaisa`, `maundsToGrams`,
+the constants) from `@kisanbol/shared` and only keeps the AMIS-specific
+conversions and `roundToStep` locally.
 
 `lib/crop-seed.ts` is the pilot crop list. It is shaped exactly like the core
 `Crop` model (`id` = slug, `grades` JSON), so `seedCrops()` writes it directly.
