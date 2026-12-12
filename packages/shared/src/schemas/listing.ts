@@ -2,8 +2,8 @@ import { z } from "zod";
 import { LISTING_STATUSES } from "../enums";
 
 const ListingFields = {
-  cropId: z.string().min(1),
-  grade: z.string().min(1).max(40),
+  cropSlug: z.string().min(1),
+  gradeSlug: z.string().min(1).max(40),
   qtyG: z.number().int().positive(),
   pricePerKgPaisa: z.number().int().positive(),
   readyFrom: z.iso.date(),

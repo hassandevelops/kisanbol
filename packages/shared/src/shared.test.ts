@@ -48,7 +48,7 @@ describe("schemas", () => {
     tehsil: "Multan Saddar",
     district: "Multan",
     cnic: "36302-1234567-1",
-    cropIds: ["tomato"],
+    cropSlugs: ["tomato"],
     walletProvider: "jazzcash",
     walletNumber: "03001234567",
     sourceCallId: "call_1",
@@ -61,8 +61,8 @@ describe("schemas", () => {
   it("rejects listings with non-integer units or inverted dates", () => {
     const listing = {
       farmerId: "f1",
-      cropId: "tomato",
-      grade: "A",
+      cropSlug: "tomato",
+      gradeSlug: "a",
       qtyG: 80_000,
       pricePerKgPaisa: 12_000,
       readyFrom: "2026-12-14",

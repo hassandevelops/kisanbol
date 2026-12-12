@@ -6,10 +6,11 @@
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "start": "tsx --env-file-if-exists=.env src/main.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run",
+    "test": "vitest run --exclude 'src/modules/**' && node --test 'src/modules/**/*.test.ts'",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts"
   },
   "dependencies": {
     "@kisanbol/shared": "workspace:*",
