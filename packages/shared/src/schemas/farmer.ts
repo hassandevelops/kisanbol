@@ -11,7 +11,7 @@ export const CreateFarmerRequest = z.object({
   tehsil: z.string().trim().min(1).max(120),
   district: z.string().trim().min(1).max(120),
   cnic: Cnic,
-  cropIds: z.array(z.string().min(1)).max(20),
+  cropSlugs: z.array(z.string().min(1)).max(20),
   landAcres: z.number().positive().max(10_000).optional(),
   walletProvider: z.enum(WALLET_PROVIDERS),
   walletNumber: PkMobile,

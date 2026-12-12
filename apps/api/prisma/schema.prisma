@@ -79,15 +79,53 @@ model Farmer {
 }
 
 model Crop {
-  id     String @id // stable slug, e.g. "tomato"
-  nameEn String @map("name_en")
-  nameUr String @map("name_ur")
-  grades Json // [{ code: "A", descriptions: { ur: "...", pa: "..." } }]
+  id      String   @id @default(uuid())
+  slug    String   @unique // stable name used by the voice agent and apps, e.g. "tomato"
+  nameEn  String   @map("name_en")
+  nameUr  String   @map("name_ur")
+  aliases String[] // spoken names in regional languages, used for matching
 
-  farmers  FarmerCrop[]
-  listings Listing[]
+  grades      CropGrade[]
+  farmers     FarmerCrop[]
+  listings    Listing[]
+  mandiPrices MandiPrice[]
 
   @@map("crops")
+}
+
+model CropGrade {
+  id            String @id @default(uuid())
+  cropId        String @map("crop_id")
+  slug          String
+  nameEn        String @map("name_en")
+  nameUr        String @map("name_ur")
+  descriptionEn String @map("description_en")
+  descriptionUr String @map("description_ur")
+  sortOrder     Int    @map("sort_order")
+
+  crop     Crop      @relation(fields: [cropId], references: [id])
+  listings Listing[]
+
+  @@unique([cropId, slug])
+  @@map("crop_grades")
+}
+
+model MandiPrice {
+  id              String   @id @default(uuid())
+  cropId          String   @map("crop_id")
+  mandi           String
+  district        String
+  date            DateTime @db.Date
+  minPaisaPerKg   Int      @map("min_paisa_per_kg")
+  maxPaisaPerKg   Int      @map("max_paisa_per_kg")
+  modalPaisaPerKg Int      @map("modal_paisa_per_kg")
+  source          String   @default("amis_punjab")
+
+  crop Crop @relation(fields: [cropId], references: [id])
+
+  @@unique([cropId, mandi, date])
+  @@index([district, date])
+  @@map("mandi_prices")
 }
 
 model FarmerCrop {
@@ -105,20 +143,22 @@ model Listing {
   id              String        @id @default(cuid())
   farmerId        String        @map("farmer_id")
   cropId          String        @map("crop_id")
-  grade           String
+  gradeId         String        @map("grade_id")
   qtyG            Int           @map("qty_g")
   qtyAvailableG   Int           @map("qty_available_g")
   pricePerKgPaisa Int           @map("price_per_kg_paisa")
   readyFrom       DateTime      @map("ready_from") @db.Date
   availableUntil  DateTime      @map("available_until") @db.Date
   status          ListingStatus @default(live)
+  photoUrl        String?       @map("photo_url")
   sourceCallId    String        @map("source_call_id")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  farmer     Farmer @relation(fields: [farmerId], references: [id])
-  crop       Crop   @relation(fields: [cropId], references: [id])
-  sourceCall Call   @relation("ListingSource", fields: [sourceCallId], references: [id])
+  farmer     Farmer    @relation(fields: [farmerId], references: [id])
+  crop       Crop      @relation(fields: [cropId], references: [id])
+  grade      CropGrade @relation(fields: [gradeId], references: [id])
+  sourceCall Call      @relation("ListingSource", fields: [sourceCallId], references: [id])
 
   @@index([cropId, status])
   @@index([farmerId])

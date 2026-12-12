@@ -4,10 +4,11 @@ const Env = z.object({
   PORT: z.coerce.number().int().default(3100),
   API_URL: z.url(),
   SERVICE_TOKEN: z.string().min(32),
-  LLM_URL: z.url(),
-  LLM_MODEL: z.string().min(1),
-  STT_URL: z.url(),
-  TTS_URL: z.url(),
+  // Local model servers (MODELS.md). Optional until the pipeline replaces the browser simulator's STT/TTS.
+  LLM_URL: z.url().optional(),
+  LLM_MODEL: z.string().min(1).optional(),
+  STT_URL: z.url().optional(),
+  TTS_URL: z.url().optional(),
 });
 export type Config = z.infer<typeof Env>;
 

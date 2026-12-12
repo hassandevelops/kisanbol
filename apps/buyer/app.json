@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "KisanBol",
+    "slug": "kisanbol-buyer",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f7f8f2",
+    "android": { "package": "pk.kisanbol.buyer" },
+    "ios": { "bundleIdentifier": "pk.kisanbol.buyer", "supportsTablet": true },
+    "web": { "bundler": "metro", "name": "KisanBol" }
+  }
+}
